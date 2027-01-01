@@ -243,7 +243,7 @@ func huntWantsMovie(m library.Movie, profile quality.Profile) bool {
 // profile cutoff), grabbing the best release that is not blocklisted. It
 // reports whether something was grabbed.
 func (s *Server) huntMovie(ctx context.Context, m library.Movie, instances []indexers.Instance, profiles profileSet, blocked map[string]bool, force bool) bool {
-	if !m.Monitored && !force {
+	if !m.Monitored && !force || s.friendMovie(m) != nil {
 		return false
 	}
 	profile := s.profileForMovie(profiles, m)

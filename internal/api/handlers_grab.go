@@ -83,6 +83,10 @@ func (s *Server) handleGrab(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if req.ReplaceQueueID > 0 {
+		if err := s.friendMovie(movie); err != nil {
+			writeGrabError(w, err, http.StatusConflict)
+			return
+		}
 		replaceMu.Lock()
 		defer replaceMu.Unlock()
 		if err := s.replaceBlocking(req.ReplaceQueueID, func() error { return s.checkMovieNotDownloading(movie.ID) }); err != nil {
@@ -218,6 +222,9 @@ func (s *Server) grabMovieBy(movie library.Movie, releaseTitle, downloadURL stri
 func (s *Server) grabMovieOpts(movie library.Movie, releaseTitle, downloadURL string, sizeBytes int64, protocol indexers.Protocol, kind grabKind, o grabOpts) (int64, error) {
 	if protocol == indexers.ProtocolTorrent && !s.torrentReleasesOn() {
 		return 0, errTorrentsDisabled
+	}
+	if err := s.friendMovie(movie); err != nil {
+		return 0, err
 	}
 	if dest, err := s.buildDestPath(s.movieRootFor(movie), movie.Title, movie.Year, movie.TMDBID, releaseTitle, "check.mkv"); err == nil {
 		if err := destWritable(filepath.Dir(dest)); err != nil {

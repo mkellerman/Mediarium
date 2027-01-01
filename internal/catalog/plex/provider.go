@@ -122,16 +122,24 @@ func (p *provider) Libraries(ctx context.Context) ([]catalog.Library, error) {
 }
 
 func (p *provider) Browse(ctx context.Context, l catalog.Library, offset int) (catalog.Page, error) {
+	return p.browse(ctx, l, offset, pageSize)
+}
+
+func (p *provider) BrowseInventory(ctx context.Context, l catalog.Library, offset int) (catalog.Page, error) {
+	return p.browse(ctx, l, offset, 100)
+}
+
+func (p *provider) browse(ctx context.Context, l catalog.Library, offset, limit int) (catalog.Page, error) {
 	var empty catalog.Page
 	code := map[string]int{"movie": 1, "episode": 4}[l.Kind]
 	key, err := strconv.ParseUint(l.ID, 10, 32)
 	if err != nil || key == 0 || code == 0 || offset < 0 || offset > 1_000_000 {
 		return empty, unavailable
 	}
-	path := fmt.Sprintf("/library/sections/%d/all?type=%d&includeGuids=1&X-Plex-Container-Start=%d&X-Plex-Container-Size=%d", key, code, offset, pageSize)
+	path := fmt.Sprintf("/library/sections/%d/all?type=%d&includeGuids=1&X-Plex-Container-Start=%d&X-Plex-Container-Size=%d", key, code, offset, limit)
 	c, err := p.get(ctx, path)
 	n := len(c.Metadata)
-	if err != nil || c.Size == nil || *c.Size != n || n > pageSize || (offset > 0 && c.Offset == nil) || (c.Offset != nil && *c.Offset != offset) {
+	if err != nil || c.Size == nil || *c.Size != n || n > limit || (offset > 0 && c.Offset == nil) || (c.Offset != nil && *c.Offset != offset) {
 		return empty, unavailable
 	}
 	page := catalog.Page{Items: []catalog.Item{}}
@@ -154,7 +162,7 @@ func (p *provider) Browse(ctx context.Context, l catalog.Library, offset int) (c
 	if c.TotalSize != nil && (*c.TotalSize < next || n == 0 && next < *c.TotalSize) {
 		return empty, unavailable
 	}
-	if (c.TotalSize != nil && next < *c.TotalSize) || (c.TotalSize == nil && n == pageSize) {
+	if (c.TotalSize != nil && next < *c.TotalSize) || (c.TotalSize == nil && n == limit) {
 		page.Next = &next
 	}
 	return page, nil

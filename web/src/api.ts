@@ -3899,7 +3899,16 @@ export interface SoulseekState {
   queueMinutes: number
 }
 
+export interface FriendsFirst {
+  plex: boolean
+  audiobookshelf: boolean
+  status: Partial<Record<'movie' | 'episode' | 'audiobook', string>>
+}
+
 export const api = {
+  getFriendsFirst: () => get<FriendsFirst>('/settings/friends-first'),
+  setFriendsFirst: (source: 'plex' | 'audiobookshelf', enabled: boolean) =>
+    put<FriendsFirst>('/settings/friends-first', { source, enabled }),
   version: () => get<{ version: string }>('/version'),
   onboardingStatus: () => get<OnboardingStatus>('/onboarding/status'),
   createAdmin: (data: { username: string; password: string; name?: string; email?: string; setupCode?: string }) => post<User>('/onboarding/admin', data),

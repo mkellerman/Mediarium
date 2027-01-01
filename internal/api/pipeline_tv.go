@@ -104,6 +104,10 @@ func (s *Server) grabTVOpts(series library.Series, hintSeason, hintEpisode int, 
 		}
 	}
 
+	idx, err := s.friendIndex("episode")
+	if err != nil {
+		return 0, err
+	}
 	s.grabMu.Lock()
 	if !kind.refusesDuplicates() {
 		// One download per episode: a grab by hand is refused while any
@@ -121,6 +125,10 @@ func (s *Server) grabTVOpts(series library.Series, hintSeason, hintEpisode int, 
 	}
 	targets, err := s.tvGrabTargetsFor(series.ID, releaseTitle, season, episodes)
 	if err != nil {
+		s.grabMu.Unlock()
+		return 0, err
+	}
+	if err := checkSharedEpisodes(idx, series, targets); err != nil {
 		s.grabMu.Unlock()
 		return 0, err
 	}

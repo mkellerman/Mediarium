@@ -6,7 +6,7 @@ import { useModules } from '../../ModulesContext'
 import UsenetClientCard from '../../components/UsenetClientCard'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api, type DownloadsStatus, type Settings, type UsenetServer } from '../../api'
+import { api, type FriendsFirst, type DownloadsStatus, type Settings, type UsenetServer } from '../../api'
 import FolderStatus from '../../components/FolderStatus'
 import Icon from '../../components/Icon'
 import Switch from '../../components/Switch'
@@ -85,12 +85,63 @@ function useDownloadsState() {
 
 // Settings > Downloading > Download rules: the rules that apply to Usenet and
 // torrents alike.
+function FriendsFirstCard() {
+  const [data, setData] = useState<FriendsFirst>()
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    if (busy) return
+    let active = true
+    let timer: ReturnType<typeof setTimeout>
+    const refresh = async () => {
+      try {
+        const next = await api.getFriendsFirst()
+        if (!active) return
+        setData(next)
+        setFailed(false)
+        timer = setTimeout(refresh, Object.values(next.status).includes('Checking…') ? 3000 : 30000)
+      } catch {
+        if (active) setFailed(true)
+      }
+    }
+    void refresh()
+    return () => { active = false; clearTimeout(timer) }
+  }, [busy])
+
+  async function change(source: 'plex' | 'audiobookshelf', enabled: boolean) {
+    setBusy(true)
+    try {
+      setData(await api.setFriendsFirst(source, enabled))
+      setFailed(false)
+    } catch {
+      setFailed(true)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <fieldset className="group folders">
+      <legend>Friends First</legend>
+      <p>Use your shared libraries for everyone on this server. Skip new downloads when a match is found. If a check fails, downloads for that type wait.</p>
+      <Switch label="Check shared Plex movies and TV" checked={!!data?.plex} disabled={busy || !data} onChange={v => void change('plex', v)} />
+      {data?.plex && <p>Movies · {data.status.movie}<br />Episodes · {data.status.episode}</p>}
+      <Switch label="Check Audiobookshelf for audiobooks" checked={!!data?.audiobookshelf} disabled={busy || !data} onChange={v => void change('audiobookshelf', v)} />
+      {data?.audiobookshelf && <p>Audiobooks · {data.status.audiobook}</p>}
+      <p>Checks are reused for up to 10 minutes. Switch a source off and on to check again.</p>
+      {failed && <p role="alert">Could not read or save Friends First. Reload and try again.</p>}
+    </fieldset>
+  )
+}
+
 export default function DownloadRulesSettings() {
   const { settings, loadSettings, setTorrentEnabled } = useDownloadsState()
   const musicOn = useModules().on('music') // Soulseek is for music only
   return (
     <div className="settings-stack">
       <div className="half-cols span-all">
+      <FriendsFirstCard />
       <fieldset className="group folders">
         <legend>
           <Icon name="download" size={14} /> <TipLabel help="downloads#the-downloading-pages">{t('Where to download from')}</TipLabel>

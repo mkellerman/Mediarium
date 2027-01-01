@@ -722,6 +722,15 @@ func (s *Server) handleGrabSeries(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.ReplaceQueueID > 0 {
+		season, eps := s.resolveTVTargetFor(sr, req.ReleaseTitle, req.Season, req.Episode)
+		targets, err := s.tvGrabTargetsFor(sr.ID, req.ReleaseTitle, season, eps)
+		if err == nil {
+			err = s.friendTV(sr, targets)
+		}
+		if err != nil {
+			writeGrabError(w, err, http.StatusConflict)
+			return
+		}
 		replaceMu.Lock()
 		defer replaceMu.Unlock()
 		if err := s.replaceBlocking(req.ReplaceQueueID, func() error {

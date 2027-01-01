@@ -401,7 +401,7 @@ func (s *Server) autoGrabTV(searcher tvSearcher, logPrefix string, profiles prof
 		}
 		covered := map[int]bool{}
 		for _, ep := range w.episodes {
-			if covered[ep.Episode] {
+			if covered[ep.Episode] || s.friendTV(w.series, []library.Episode{ep}) != nil {
 				continue
 			}
 			if grabs > 0 && !scope.force && !s.autoGrabRoom() {
@@ -431,7 +431,7 @@ func (s *Server) autoGrabTV(searcher tvSearcher, logPrefix string, profiles prof
 			holdBack(logPrefix)
 			return grabs
 		}
-		if packed[packedSeason{u.series.ID, u.episode.Season}] {
+		if packed[packedSeason{u.series.ID, u.episode.Season}] || s.friendTV(u.series, []library.Episode{u.episode}) != nil {
 			continue // the season pack that was queued for it will do the upgrading
 		}
 		current := upgradeBase{Tier: quality.Tier(u.episode.Quality), Release: u.episode.ReleaseTitle}

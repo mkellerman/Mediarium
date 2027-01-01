@@ -116,7 +116,7 @@ func writeGrabError(w http.ResponseWriter, err error, fallback int) {
 		writeJSON(w, http.StatusConflict, body)
 		return
 	}
-	if errors.Is(err, errTorrentsDisabled) {
+	if errors.Is(err, errTorrentsDisabled) || errors.Is(err, errPlexMatch) || errors.Is(err, errFriendsPending) {
 		writeError(w, http.StatusConflict, err.Error())
 		return
 	}

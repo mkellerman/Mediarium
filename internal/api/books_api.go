@@ -643,6 +643,9 @@ func (s *Server) grabBook(b books.Book, f books.Format, title, url string, size 
 	if protocol == indexers.ProtocolTorrent && !s.torrentReleasesOn() {
 		return 0, errTorrentsDisabled
 	}
+	if err := s.friendBook(b, f); err != nil {
+		return 0, err
+	}
 	s.grabMu.Lock()
 	busy, err := s.QueueRepo.HasActiveForBook(b.ID, string(f))
 	if err == nil && busy {
@@ -686,6 +689,9 @@ func (s *Server) searchBook(bookID int64, f books.Format, retry bool, by origin.
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
+	if err := s.friendBook(b, f); err != nil {
+		return false
+	}
 	results, err := s.autoBookReleases(ctx, b, f)
 	if err != nil {
 		slog.Info("books: search", "book", bookID, "err", err)

@@ -51,6 +51,7 @@ import (
 )
 
 type Server struct {
+	friends       friendState
 	resumeStop    context.CancelFunc // ends the resume of interrupted downloads (resume_interrupted.go)
 	streamPause   streamPauseState   // pause while someone is watching (stream_pause.go)
 	libStats      libraryStatsCache  // the Statistics page's answer, kept for a few minutes (stats_library.go)
@@ -742,6 +743,8 @@ func (s *Server) protectedRoutes() *routeTable {
 	// Downloads: watch and retry.
 	member.HandleFunc("GET /api/queue", revalidated(s.handleListQueue))
 	member.HandleFunc("GET /api/queue/count", s.handleQueueCount)
+	admin.HandleFunc("GET /api/settings/friends-first", s.handleFriendsFirst)
+	admin.HandleFunc("PUT /api/settings/friends-first", s.handleFriendsFirst)
 	admin.HandleFunc("GET /api/audiobookshelf-preview", s.handleAudiobookshelfPreview)
 	admin.HandleFunc("GET /api/plex-preview", s.handlePlexPreview)
 	member.HandleFunc("GET /api/plex-watchlist", s.handleWatchlistStatus)

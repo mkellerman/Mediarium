@@ -55,40 +55,10 @@ func shelfPreview(w http.ResponseWriter, r *http.Request, uid int64, path string
 		return
 	}
 	fail := func() { writeError(w, 500, "Could not read Audiobookshelf account configuration.") }
-	f, err := os.Open(path)
+	servers, providers, err := shelfProviders(path, uid)
 	if err != nil {
 		fail()
 		return
-	}
-	defer f.Close()
-	const limit = 128 << 10
-	raw, err := io.ReadAll(io.LimitReader(f, limit+1))
-	var accounts []shelfAccount
-	if err != nil || len(raw) > limit || json.Unmarshal(raw, &accounts) != nil || accounts == nil {
-		fail()
-		return
-	}
-	type summary struct {
-		ID   string `json:"id"`
-		Name string `json:"name"`
-	}
-	servers := []summary{}
-	providers := map[string]catalog.Provider{}
-	for _, a := range accounts {
-		if a.OwnerID <= 0 {
-			fail()
-			return
-		}
-		if a.OwnerID != uid {
-			continue
-		}
-		p, err := audiobookshelf.New(a.URL, a.Token)
-		if err != nil || strings.TrimSpace(a.ID) == "" || providers[a.ID] != nil {
-			fail()
-			return
-		}
-		providers[a.ID] = p
-		servers = append(servers, summary{a.ID, a.Name})
 	}
 	if selected == "" {
 		writeJSON(w, 200, servers)
@@ -102,4 +72,42 @@ func shelfPreview(w http.ResponseWriter, r *http.Request, uid int64, path string
 	ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
 	defer cancel()
 	serveCatalog(ctx, w, p, library, offset)
+}
+
+type shelfSummary struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+func shelfProviders(path string, uid int64) ([]shelfSummary, map[string]catalog.Provider, error) {
+	bad := os.ErrInvalid
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, nil, bad
+	}
+	defer f.Close()
+	const limit = 128 << 10
+	raw, err := io.ReadAll(io.LimitReader(f, limit+1))
+	var accounts []shelfAccount
+	if err != nil || len(raw) > limit || json.Unmarshal(raw, &accounts) != nil || accounts == nil {
+		return nil, nil, bad
+	}
+	servers := []shelfSummary{}
+	providers := map[string]catalog.Provider{}
+	for _, a := range accounts {
+		if a.OwnerID <= 0 {
+			return nil, nil, bad
+		}
+		if a.OwnerID != uid {
+			continue
+		}
+		p, err := audiobookshelf.New(a.URL, a.Token)
+		if err != nil || strings.TrimSpace(a.ID) == "" || providers[a.ID] != nil {
+			return nil, nil, bad
+		}
+		providers[a.ID] = p
+		servers = append(servers, shelfSummary{a.ID, a.Name})
+	}
+
+	return servers, providers, nil
 }

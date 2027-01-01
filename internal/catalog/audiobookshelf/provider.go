@@ -98,20 +98,28 @@ type book struct {
 }
 
 func (p *provider) Browse(ctx context.Context, l catalog.Library, offset int) (catalog.Page, error) {
+	return p.browse(ctx, l, offset, PageSize)
+}
+
+func (p *provider) BrowseInventory(ctx context.Context, l catalog.Library, offset int) (catalog.Page, error) {
+	return p.browse(ctx, l, offset, 100)
+}
+
+func (p *provider) browse(ctx context.Context, l catalog.Library, offset, limit int) (catalog.Page, error) {
 	var empty catalog.Page
-	if l.Kind != "audiobook" || !libraryID.MatchString(l.ID) || offset < 0 || offset > 1_000_000 || offset%PageSize != 0 {
+	if l.Kind != "audiobook" || !libraryID.MatchString(l.ID) || offset < 0 || offset > 1_000_000 || offset%limit != 0 {
 		return empty, unavailable
 	}
 	var doc struct {
 		Results       []book
 		Total, Offset *int
 	}
-	path := fmt.Sprintf("/api/libraries/%s/items?minified=1&limit=%d&page=%d&sort=media.metadata.title", l.ID, PageSize, offset/PageSize)
+	path := fmt.Sprintf("/api/libraries/%s/items?minified=1&limit=%d&page=%d&sort=media.metadata.title", l.ID, limit, offset/limit)
 	if p.get(ctx, path, &doc) != nil || doc.Results == nil || doc.Total == nil || doc.Offset == nil || *doc.Offset != offset {
 		return empty, unavailable
 	}
 	n := len(doc.Results)
-	if n > PageSize || *doc.Total < offset+n || (n < PageSize && offset+n < *doc.Total) {
+	if n > limit || *doc.Total < offset+n || (n < limit && offset+n < *doc.Total) {
 		return empty, unavailable
 	}
 	page := catalog.Page{Items: []catalog.Item{}}
