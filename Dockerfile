@@ -70,16 +70,28 @@ RUN set -e; \
     CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
     go build -trimpath -tags nodynamic -ldflags="-s -w -X main.version=${v} -X main.defaultTMDBAPIKey=${TMDB_API_KEY} -X main.defaultOpenSubtitlesAPIKey=${OPENSUBTITLES_API_KEY} -X main.defaultTraktClientID=${TRAKT_CLIENT_ID} -X main.defaultSimklClientID=${SIMKL_CLIENT_ID}" -o /out/app ./cmd/app
 
+# Target-platform Node binary for the Debian runtime. Alpine uses its own musl package.
+FROM node:24-bookworm-slim AS archiver-node
+
 # ---- "Full" image: Mediarium with the Cloudflare helper built in ----
 # Build it with `--target full`. The plain build (no --target) ends at the
-# small Alpine stage below and stays exactly as it was. This one starts from the
+# Alpine stage below. This one starts from the
 # official FlareSolverr image (Debian, Python, Chromium; MIT licence), unchanged,
 # and adds Mediarium next to it. FlareSolverr keeps its own files in /app.
 FROM ${FLARESOLVERR_IMAGE} AS full
 USER root
 ARG VERSION=
 LABEL org.opencontainers.image.version="${VERSION}"       org.opencontainers.image.source="https://github.com/rdborg/mediarium"       org.opencontainers.image.licenses="AGPL-3.0"       org.opencontainers.image.description="Mediarium with a built-in Cloudflare helper (FlareSolverr)"
-RUN apt-get update  && apt-get install -y --no-install-recommends ca-certificates tzdata par2 p7zip-full  && rm -rf /var/lib/apt/lists/*
+RUN apt-get update  && apt-get install -y --no-install-recommends ca-certificates tzdata par2 p7zip-full ffmpeg libstdc++6  && rm -rf /var/lib/apt/lists/*
+COPY --from=archiver-node /usr/local/bin/node /usr/local/bin/node
+COPY --chmod=0755 docker/yt-dlp /usr/local/bin/yt-dlp
+COPY docker/archiver-requirements.txt /opt/archiver/requirements.txt
+RUN python3 -m pip install --no-cache-dir --only-binary=:all: --target /opt/archiver/python -r /opt/archiver/requirements.txt \
+ && PYTHONPATH=/opt/archiver/python python3 -Ps -c 'import yt_dlp, yt_dlp_ejs' \
+ && /usr/local/bin/yt-dlp --ignore-config --version \
+ && node -e 'if (Number(process.versions.node.split(".")[0]) < 22) process.exit(1)' \
+ && ffmpeg -version >/dev/null && ffprobe -version >/dev/null
+ENV MEDIARIUM_YTDLP_PATH=/usr/local/bin/yt-dlp
 ENV PUID=1000     PGID=1000     TZ=Etc/UTC     APP_PORT=8264     BUNDLED_FLARESOLVERR=1
 # The program inside this image. The entrypoint may start a newer installed one
 # from /config/update instead (docs/INSTALL.md, "Updating without rebuilding").
@@ -117,7 +129,15 @@ LABEL org.opencontainers.image.version="${VERSION}" \
 # tini runs as process 1 and cleans up processes that end without a parent
 # (for example ones a post-import script left behind).
 # apk upgrade picks up security fixes (such as zlib 1.4) that the base image tag has not got yet.
-RUN apk upgrade --no-cache && apk add --no-cache ca-certificates tzdata su-exec par2cmdline p7zip tini
+RUN apk upgrade --no-cache && apk add --no-cache ca-certificates tzdata su-exec par2cmdline p7zip tini python3 py3-pip nodejs ffmpeg
+COPY --chmod=0755 docker/yt-dlp /usr/local/bin/yt-dlp
+COPY docker/archiver-requirements.txt /opt/archiver/requirements.txt
+RUN python3 -m pip install --no-cache-dir --only-binary=:all: --target /opt/archiver/python -r /opt/archiver/requirements.txt \
+ && PYTHONPATH=/opt/archiver/python python3 -Ps -c 'import yt_dlp, yt_dlp_ejs' \
+ && /usr/local/bin/yt-dlp --ignore-config --version \
+ && node -e 'if (Number(process.versions.node.split(".")[0]) < 22) process.exit(1)' \
+ && ffmpeg -version >/dev/null && ffprobe -version >/dev/null
+ENV MEDIARIUM_YTDLP_PATH=/usr/local/bin/yt-dlp
 
 # Default UID/GID, overridable via PUID/PGID at runtime
 ENV PUID=1000 \

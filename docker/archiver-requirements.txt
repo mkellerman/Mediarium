@@ -1,0 +1,3 @@
+# Update these together following yt-dlp's default dependency set.
+yt-dlp[default]==2026.12.12
+yt-dlp-ejs==0.9.0

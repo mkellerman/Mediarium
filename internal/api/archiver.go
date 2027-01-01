@@ -27,8 +27,8 @@ import (
 // sound, in a folder of their own. It is off until an administrator ticks the
 // warning, gives the path of a yt-dlp file and switches the module on.
 //
-// Mediarium never ships, downloads or updates yt-dlp: it starts the file the
-// administrator supplied, with fixed arguments (internal/ytdlp). The followed
+// The Docker image supplies a default executable. The runner uses fixed
+// arguments and never updates it at runtime (internal/ytdlp). The followed
 // sources and the ids of the videos seen are in archiver_sources and
 // archiver_videos; what was downloaded is listed in the settings card instead of
 // the Activity page, which keeps the archiver apart from the download line.
@@ -62,6 +62,9 @@ func (s *Server) archiverConfig() archiverConfig {
 	c := archiverConfig{PauseSeconds: 30} // what a saved setting without the field gets
 	if v, _ := s.Settings.Get(settings.KeyArchiverConfig); v != "" {
 		_ = json.Unmarshal([]byte(v), &c)
+	}
+	if c.YtdlpPath == "" {
+		c.YtdlpPath = os.Getenv("MEDIARIUM_YTDLP_PATH")
 	}
 	return c.withDefaults()
 }

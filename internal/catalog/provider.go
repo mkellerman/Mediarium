@@ -13,7 +13,7 @@ type Provider interface {
 type Library struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
-	Kind string `json:"kind"` // movie, episode or (future) audiobook
+	Kind string `json:"kind"` // movie, episode or audiobook
 }
 
 type Page struct {
@@ -22,12 +22,16 @@ type Page struct {
 }
 
 type Item struct {
-	ID      string `json:"id"`
-	Title   string `json:"title"`
-	Series  string `json:"series,omitempty"`
-	Season  *int   `json:"season,omitempty"`
-	Episode *int   `json:"episode,omitempty"`
-	Year    int    `json:"year,omitempty"`
+	ID       string `json:"id"`
+	Title    string `json:"title"`
+	Author   string `json:"author,omitempty"`
+	Narrator string `json:"narrator,omitempty"`
+	Language string `json:"language,omitempty"`
+	Abridged *bool  `json:"abridged,omitempty"`
+	Series   string `json:"series,omitempty"`
+	Season   *int   `json:"season,omitempty"`
+	Episode  *int   `json:"episode,omitempty"`
+	Year     int    `json:"year,omitempty"`
 	// Namespaced references, e.g. tmdb://42, asin://..., isbn://...
 	IDs      []string  `json:"ids,omitempty"`
 	Versions []Version `json:"versions,omitempty"`

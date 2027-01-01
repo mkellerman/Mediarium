@@ -1,14 +1,14 @@
 # Channel archiver
 
-The Channel archiver follows YouTube channels and playlists and saves their videos to a folder that you choose. It can save only the sound, if you want music. It is **off** until you switch it on under **Settings > Basics > Media types**. It needs a copy of **yt-dlp** (a free command-line video downloader) that you supply yourself.
+The Channel archiver follows YouTube channels and playlists and saves their videos to a folder that you choose. It can save only the sound, if you want music. It is **off** until you switch it on under **Settings > Basics > Media types**. This fork’s Docker images include **yt-dlp** and FFmpeg.
 
 ## Read this first
 
-Downloading from YouTube may break YouTube's terms of service. You are responsible for what you download and for having the right to keep it. Mediarium does not include yt-dlp, does not download it and does not update it. You can only switch the module on after you tick a box that says you have read this.
+Downloading from YouTube may break YouTube's terms of service. You are responsible for what you download and for having the right to keep it. The bundled tools update only when you rebuild the image. You can only switch the module on after you tick a box that says you have read this.
 
 ## Setting it up
 
-1. **Get yt-dlp yourself** from [its own project](https://github.com/yt-dlp/yt-dlp). Audio-only formats (mp3, m4a) and merging video need `ffmpeg` too (a tool that converts audio and video), on the same machine or in the same container.
+1. In this fork’s Docker images use `/usr/local/bin/yt-dlp`. Outside Docker, install [yt-dlp](https://github.com/yt-dlp/yt-dlp), a supported JavaScript runtime and FFmpeg on the same machine.
 2. Under **Settings > Basics > Media types**, the **Channel archiver** card has these fields:
    - **The yt-dlp file**: the full path, for example `/usr/local/bin/yt-dlp`. **Test** runs `yt-dlp --version` and shows the version it prints.
    - **Download folder**: where the videos go. Mediarium makes it if it is missing and checks that it can write there.
@@ -24,15 +24,14 @@ There is no setting for a cookies file, so videos that need a sign-in can't be d
 
 ### yt-dlp in Docker
 
-Mediarium's Docker image does not include yt-dlp. Put the file next to your other config and mount it read-only:
+Both the default and full Docker targets package yt-dlp, its EJS component, Node.js, FFmpeg and ffprobe. The wrapper at `/usr/local/bin/yt-dlp` selects Node explicitly. A saved executable path takes priority over the image default. Remove old executable bind mounts if you want the bundled version. Keep a persistent writable archive mount, for example:
 
 ```yaml
-    volumes:
-      - ./yt-dlp:/usr/local/bin/yt-dlp:ro
-      - /srv/archive:/archive
+volumes:
+  - /srv/archive:/archive
 ```
 
-Then set **The yt-dlp file** to `/usr/local/bin/yt-dlp` and **Download folder** to `/archive`. The file has to run inside the container, so use the standalone Linux build that matches it (`yt-dlp_linux` or `yt-dlp_linux_aarch64`). For audio or merged video, ffmpeg has to be in the container too. Update the file yourself when YouTube changes something and downloads start to fail.
+Select `/archive` as the download folder. Test the binary in Settings before deciding whether to enable archiving. No channels or credentials are configured by the image. Only archive content you are authorized to save. To update, review the paired pins in `docker/archiver-requirements.txt` and rebuild.
 
 ## Following a channel
 

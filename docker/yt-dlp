@@ -1,0 +1,5 @@
+#!/bin/sh
+# The runner ignores config files. Select the installed JS runtime explicitly.
+set -eu
+export PYTHONPATH=/opt/archiver/python
+exec python3 -Ps -m yt_dlp --js-runtimes node "$@"
