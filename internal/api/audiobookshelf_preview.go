@@ -75,8 +75,9 @@ func shelfPreview(w http.ResponseWriter, r *http.Request, uid int64, path string
 }
 
 type shelfSummary struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	webBase string
+	ID      string `json:"id"`
+	Name    string `json:"name"`
 }
 
 func shelfProviders(path string, uid int64) ([]shelfSummary, map[string]catalog.Provider, error) {
@@ -106,7 +107,7 @@ func shelfProviders(path string, uid int64) ([]shelfSummary, map[string]catalog.
 			return nil, nil, bad
 		}
 		providers[a.ID] = p
-		servers = append(servers, shelfSummary{a.ID, a.Name})
+		servers = append(servers, shelfSummary{ID: a.ID, Name: a.Name, webBase: strings.TrimRight(a.URL, "/")})
 	}
 
 	return servers, providers, nil

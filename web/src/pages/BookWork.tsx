@@ -1,3 +1,4 @@
+import { FriendBadges } from '../components/FriendBadges'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, type BookFormat, type BookWork as Work } from '../api'
@@ -72,6 +73,7 @@ export default function BookWork() {
           </div>
           <h1>{work.title}</h1>
           <p className="title-tagline">{[work.author, work.year].filter(Boolean).join(' · ')}</p>
+          <FriendBadges kind="audiobook" title={work.title} author={work.author} />
           <div className="title-chips">
             <span className={`chip-plain edition ${work.hasEbook ? 'yes' : 'no'}`} title={t('Whether an ebook edition has been published')}>
               <Icon name="book" size={13} /> {work.hasEbook ? t('eBook editions exist') : t('No ebook edition listed')}

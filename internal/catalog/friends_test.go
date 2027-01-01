@@ -25,7 +25,7 @@ func (f fixture) Browse(_ context.Context, _ Library, start int) (Page, error) {
 }
 func TestFriendsInventory(t *testing.T) {
 	scan := func(kind string, items ...Item) *Index {
-		x, e := Scan(t.Context(), []Provider{fixture{kind, items, false}}, kind)
+		x, e := Scan(t.Context(), []Source{{Provider: fixture{kind, items, false}}}, kind)
 		if e != nil {
 			t.Fatal(e)
 		}
@@ -44,9 +44,36 @@ func TestFriendsInventory(t *testing.T) {
 	if !x.Audiobook("abc", "", "") || !x.Audiobook("", "book", "writer") || x.Audiobook("", "Book", "") || x.Audiobook("", "Book", "another") {
 		t.Fatal("book identity")
 	}
-	for _, sources := range [][]Provider{nil, {fixture{kind: "episode"}}, {fixture{kind: "movie"}, fixture{kind: "movie", fail: true}}} {
+	for _, sources := range [][]Source{nil, {{Provider: fixture{kind: "episode"}}}, {{Provider: fixture{kind: "movie"}}, {Provider: fixture{kind: "movie", fail: true}}}} {
 		if idx, e := Scan(t.Context(), sources, "movie"); idx != nil || e == nil {
 			t.Fatal("partial inventory treated as complete")
+		}
+	}
+}
+
+func TestFriendsLocations(t *testing.T) {
+	n := 1
+	for _, kind := range []string{"movie", "episode", "audiobook"} {
+		var sources []Source
+		for _, id := range []string{"a", "b"} {
+			it := Item{ID: id + "-key", Title: "Title", Year: 2025, Author: "Author", Series: "Show", Season: &n, Episode: &n}
+			sources = append(sources, Source{Provider: fixture{kind, []Item{it}, false}, Origin: Origin{ServerID: id}})
+		}
+		idx, err := Scan(t.Context(), sources, kind)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []Location
+		switch kind {
+		case "movie":
+			got = idx.MovieLocations(3, "Title", 2025)
+		case "episode":
+			got = idx.EpisodeLocations("Show", 1, 1)
+		case "audiobook":
+			got = idx.AudiobookLocations("", "Title", "Author")
+		}
+		if len(got) != 2 || got[0].Origin.ServerID != "a" || got[1].Origin.ServerID != "b" || got[1].ItemID != "b-key" {
+			t.Fatalf("%s: wrong sources: %v", kind, got)
 		}
 	}
 }

@@ -3899,6 +3899,22 @@ export interface SoulseekState {
   queueMinutes: number
 }
 
+export interface FriendQuery {
+  kind: 'movie' | 'episode' | 'audiobook'
+  title?: string
+  tmdbId?: number
+  year?: number
+  author?: string
+  asin?: string
+  seriesId?: number
+}
+export interface FriendLink { name: string; url: string }
+export interface FriendAvailability {
+  state: 'off' | 'checking' | 'unavailable' | 'ready'
+  links?: FriendLink[]
+  episodes?: Record<number, FriendLink[]>
+}
+
 export interface FriendsFirst {
   plex: boolean
   audiobookshelf: boolean
@@ -3906,6 +3922,7 @@ export interface FriendsFirst {
 }
 
 export const api = {
+  friendAvailability: (query: FriendQuery) => post<FriendAvailability>('/friends/availability', query),
   getFriendsFirst: () => get<FriendsFirst>('/settings/friends-first'),
   setFriendsFirst: (source: 'plex' | 'audiobookshelf', enabled: boolean) =>
     put<FriendsFirst>('/settings/friends-first', { source, enabled }),

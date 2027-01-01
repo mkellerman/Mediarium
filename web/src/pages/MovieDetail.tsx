@@ -1,3 +1,4 @@
+import { FriendBadges } from '../components/FriendBadges'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import LoadFailed from '../components/LoadFailed'
@@ -454,6 +455,7 @@ function MoviePage() {
           )
         }
       >
+        <FriendBadges kind="movie" tmdbId={movie.tmdbId} title={movie.title} year={movie.year} />
         {inLibrary && movie.status === 'missing' && movie.libraryId && <SearchStatus kind="movie" id={movie.libraryId} />}
         {inLibrary && (
           <div className="title-controls">

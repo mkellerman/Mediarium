@@ -159,15 +159,15 @@ func (s *Server) startFriendScan(kind string, owner int64) *friendScan {
 	return scan
 }
 
-func (s *Server) friendSources(ctx context.Context, kind string, owner int64) ([]catalog.Provider, error) {
-	var out []catalog.Provider
+func (s *Server) friendSources(ctx context.Context, kind string, owner int64) ([]catalog.Source, error) {
+	var out []catalog.Source
 	if kind == "audiobook" {
-		_, providers, err := shelfProviders(os.Getenv("MEDIARIUM_ABS_ACCOUNTS_FILE"), owner)
+		accounts, providers, err := shelfProviders(os.Getenv("MEDIARIUM_ABS_ACCOUNTS_FILE"), owner)
 		if err != nil {
 			return nil, err
 		}
-		for _, p := range providers {
-			out = append(out, p)
+		for _, a := range accounts {
+			out = append(out, catalog.Source{Provider: providers[a.ID], Origin: catalog.Origin{Name: a.Name, ServerID: a.ID, WebBase: a.webBase}})
 		}
 		return out, nil
 	}
@@ -197,9 +197,19 @@ func (s *Server) friendSources(ctx context.Context, kind string, owner int64) ([
 		if err != nil {
 			return nil, errFriendsPending
 		}
-		out = append(out, p)
+		out = append(out, catalog.Source{Provider: p, Origin: catalog.Origin{Name: res.Name, ServerID: res.ClientIdentifier}})
 	}
 	return out, nil
+}
+
+// Caller holds friends.mu.
+func (s *Server) currentFriendScan(kind string, owner int64) *friendScan {
+	f := &s.friends
+	scan := f.scans[kind]
+	if scan == nil || scan.owner != owner || (!scan.until.IsZero() && time.Now().After(scan.until)) {
+		scan = s.startFriendScan(kind, owner)
+	}
+	return scan
 }
 
 func (s *Server) friendIndex(kind string) (*catalog.Index, error) {
@@ -215,10 +225,7 @@ func (s *Server) friendIndex(kind string) (*catalog.Index, error) {
 		f.mu.Unlock()
 		return nil, nil
 	}
-	scan := f.scans[kind]
-	if scan == nil || scan.owner != owner || (!scan.until.IsZero() && time.Now().After(scan.until)) {
-		scan = s.startFriendScan(kind, owner)
-	}
+	scan := s.currentFriendScan(kind, owner)
 	f.mu.Unlock()
 	select {
 	case <-scan.ready:

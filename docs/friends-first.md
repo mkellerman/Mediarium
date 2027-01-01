@@ -12,3 +12,9 @@ Enabling a source starts an inventory scan. The card shows counts by type. Check
 ## Test without downloads
 
 Use a separate instance with no download credentials, no indexers and Watchlist auto-add off. Verify the accounts through the preview endpoints first. Switch on one source, wait for counts, reload and confirm persistence. Verify the other source remains off. Try the second source independently. Use the fixture tests in the ARM64 workflow for match, miss, outage and queue refusal checks. Never paste tokens into the UI, logs or issue reports.
+
+## Availability badges
+
+Open a movie, expand a season on a series page, or visit a book detail or work page. For each matching server, the badge shows its Plex name or configured Audiobookshelf name. Use **Open in Plex** or **Open in Audiobookshelf** to open the item in a new tab. Sign in to that service separately. The links use Plex Web or the configured Audiobookshelf HTTPS address and contain no authentication tokens. The Audiobookshelf address must be reachable from your browser. These links do not control an Apple TV or start a download.
+
+Only the administrator who enabled a source sees its badges. The acquisition check still applies server-wide. If several copies match on one server the first match is linked. Episode links use the episode's own Plex metadata key. The page reads the shared inventory once per series. A pending scan is retried automatically. Refresh the page after changing settings or accounts. A missing badge alone is not proof of absence.

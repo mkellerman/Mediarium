@@ -1,3 +1,4 @@
+import { FriendBadges } from '../components/FriendBadges'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, can, isAdmin, type Book, type BookFormat, type QueueItem, type SearchResult } from '../api'
@@ -112,6 +113,7 @@ function BookPage({ id }: { id?: string }) {
           <p className="title-tagline">
             {[book.author, book.year, book.seriesName && (book.seriesPosition ? t('Book {n} of {series}', { n: book.seriesPosition, series: book.seriesName }) : book.seriesName)].filter(Boolean).join(' · ')}
           </p>
+          <FriendBadges kind="audiobook" title={book.title} author={book.author} asin={book.asin} />
           {book.releaseDate && book.releaseDate > localDate(new Date()) && (
             <p className="notice notice-info" style={{ marginTop: 8 }}>
               {t('Comes out on {date}. Mediarium starts looking for it then.', { date: new Date(book.releaseDate + 'T00:00:00').toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' }) })}

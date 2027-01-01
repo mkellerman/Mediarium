@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import LoadFailed from '../components/LoadFailed'
+import { FriendLinks, FriendStatus, useFriendAvailability } from '../components/FriendBadges'
 import Icon from '../components/Icon'
 import InfoTip from '../components/InfoTip'
 import ProfilePicker from '../components/ProfilePicker'
@@ -99,6 +100,7 @@ function SeriesPage() {
   const { subtitlesOn } = useModules()
   const { id } = useParams()
   const seriesId = Number(id)
+  const friends = useFriendAvailability({ kind: 'episode', seriesId })
   const navigate = useNavigate()
   const [series, setSeries] = useState<SeriesDetailData | null>(null)
   // What the library card says about this show, with the download queue: Partial 110/212, Downloading 40%.
@@ -592,6 +594,7 @@ function SeriesPage() {
         </section>
       )}
 
+      <FriendStatus data={friends} />
       {seasons.length > 0 && (
         <div className="season-bar">
           <div className="chip-row" role="group" aria-label={t('Seasons')}>
@@ -728,6 +731,7 @@ function SeriesPage() {
                       <td>{e.episode}</td>
                       <td>
                         {e.title || <span style={{ color: 'var(--text-dim)' }}>{t('TBA')}</span>}
+                        <FriendLinks links={friends?.episodes?.[e.id]} />
                         {e.status === 'downloaded' && <FileChips info={e.fileInfo} className="compact" />}
                         {e.status === 'downloaded' && <ShortFile compact note={e.shortFile} onRedo={admin ? () => void redoShortFile(e) : undefined} />}
                         {e.status === 'downloaded' && e.filePath && canManage && (
