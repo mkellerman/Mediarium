@@ -11,9 +11,10 @@ import (
 )
 
 type friendLink struct {
-	Name   string `json:"name"`
-	URL    string `json:"url"`
-	AppURL string `json:"appUrl"`
+	Name     string `json:"name"`
+	URL      string `json:"url"`
+	AppURL   string `json:"appUrl"`
+	Language string `json:"language,omitempty"`
 }
 type friendAnswer struct {
 	State    string                 `json:"state"`
@@ -26,6 +27,24 @@ type friendAnswer struct {
 var friendSegment = regexp.MustCompile("^[a-zA-Z0-9_-]{1,256}$")
 
 func friendLinks(kind string, locations []catalog.Location) []friendLink {
+	// Rank before deduplication so the preferred library wins on a bilingual server.
+	locations = append([]catalog.Location(nil), locations...)
+	sort.SliceStable(locations, func(i, j int) bool {
+		a, b := locations[i].Origin, locations[j].Origin
+		if a == nil || b == nil {
+			return b == nil && a != nil
+		}
+		if a.LanguageRank != b.LanguageRank {
+			return a.LanguageRank < b.LanguageRank
+		}
+		if a.Priority != b.Priority {
+			return a.Priority < b.Priority
+		}
+		if a.Name != b.Name {
+			return a.Name < b.Name
+		}
+		return a.ServerID < b.ServerID
+	})
 	var links []friendLink
 	seen := map[string]bool{}
 	for _, loc := range locations {
@@ -54,9 +73,8 @@ func friendLinks(kind string, locations []catalog.Location) []friendLink {
 			href = "https://app.plex.tv/desktop/#!/server/" + src.ServerID + "/details?key=" + url.QueryEscape("/library/metadata/"+loc.ItemID)
 		}
 		seen[src.ServerID] = true
-		links = append(links, friendLink{Name: name, URL: href, AppURL: appURL})
+		links = append(links, friendLink{Name: name, URL: href, AppURL: appURL, Language: src.Language})
 	}
-	sort.SliceStable(links, func(i, j int) bool { return links[i].Name < links[j].Name })
 	return links
 }
 
@@ -73,7 +91,7 @@ func (s *Server) badgeInventory(kind string, uid int64) (*catalog.Index, string)
 	if uid <= 0 || owners.owner(kind) != uid {
 		return nil, "off"
 	}
-	scan := s.currentFriendScan(kind, uid)
+	scan := s.currentFriendScan(kind, uid, owners.Policy)
 	if scan.until.IsZero() {
 		return nil, "checking"
 	}

@@ -3908,14 +3908,35 @@ export interface FriendQuery {
   asin?: string
   seriesId?: number
 }
-export interface FriendLink { name: string; url: string; appUrl?: string }
+export interface FriendLink { language?: string; name: string; url: string; appUrl?: string }
 export interface FriendAvailability {
   state: 'off' | 'checking' | 'unavailable' | 'ready'
   links?: FriendLink[]
   episodes?: Record<number, FriendLink[]>
 }
 
+export interface PlexLibraryRule { disabled?: boolean; language?: string }
+export interface PlexServerRule {
+  priority?: number
+  disabled?: boolean
+  skipOffline?: boolean
+  libraries?: Record<string, PlexLibraryRule>
+}
+export interface PlexPolicy {
+  language: string
+  servers: Record<string, PlexServerRule> | null
+}
+export interface PlexHealth {
+  id: string
+  name: string
+  state: string
+  download: boolean | null
+  libraries: { id: string; name: string; kind: string }[] | null
+  count: number
+}
 export interface FriendsFirst {
+  policy?: PlexPolicy
+  health?: Partial<Record<'movie' | 'episode', PlexHealth[] | null>>
   plex: boolean
   audiobookshelf: boolean
   status: Partial<Record<'movie' | 'episode' | 'audiobook', string>>
@@ -3924,8 +3945,8 @@ export interface FriendsFirst {
 export const api = {
   friendAvailability: (query: FriendQuery) => post<FriendAvailability>('/friends/availability', query),
   getFriendsFirst: () => get<FriendsFirst>('/settings/friends-first'),
-  setFriendsFirst: (source: 'plex' | 'audiobookshelf', enabled: boolean) =>
-    put<FriendsFirst>('/settings/friends-first', { source, enabled }),
+  setFriendsFirst: (source: 'plex' | 'audiobookshelf', enabled: boolean, policy?: PlexPolicy) =>
+    put<FriendsFirst>('/settings/friends-first', { source, enabled, policy }),
   version: () => get<{ version: string }>('/version'),
   onboardingStatus: () => get<OnboardingStatus>('/onboarding/status'),
   createAdmin: (data: { username: string; password: string; name?: string; email?: string; setupCode?: string }) => post<User>('/onboarding/admin', data),

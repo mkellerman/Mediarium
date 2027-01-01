@@ -108,7 +108,7 @@ export function FriendLinks({ links, book }: { links?: FriendLink[]; book?: stri
             aria-label={app ? t('Open {service} for {name}', { service, name: link.name }) : t('Open {service} for {name} in a new tab', { service, name: link.name })}
             style={{ whiteSpace: 'normal', overflowWrap: 'anywhere', minHeight: iphone ? 44 : undefined }}>
             <MediaServerMark kind={audio ? 'audiobookshelf' : 'plex'} size={16} />
-            <bdi>{link.name}</bdi> · {t('Open {service}', { service })} <Icon name="external" size={12} />
+            <bdi>{link.name}</bdi>{link.language && ' · ' + link.language.toUpperCase()} · {t('Open {service}', { service })} <Icon name="external" size={12} />
           </a>
           {app && <button type="button" className="icon-btn" aria-haspopup="dialog"
             aria-label={audio ? t('Audiobook and browser options for {name}', { name: link.name }) : t('Apple TV and browser options for {name}', { name: link.name })}

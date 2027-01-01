@@ -110,3 +110,18 @@ func TestUnknownIsNotEmpty(t *testing.T) {
 		}
 	}
 }
+
+func TestDownloadPermissionHint(t *testing.T) {
+	for _, v := range []string{"true", "false", "null"} {
+		rt := transportFunc(func(r *http.Request) *http.Response {
+			if r.Method != "GET" || r.URL.Path != "/" || r.Header.Get("X-Plex-Token") != "server-only" {
+				t.Fatal("unexpected permission request")
+			}
+			return reply(200, `{"MediaContainer":{"allowSync":`+v+`}}`)
+		})
+		hint := DownloadPermission(t.Context(), &provider{client: &http.Client{Transport: rt}, base: address, token: "server-only"})
+		if v == "null" && hint != nil || v != "null" && (hint == nil || *hint != (v == "true")) {
+			t.Fatal(v, hint)
+		}
+	}
+}

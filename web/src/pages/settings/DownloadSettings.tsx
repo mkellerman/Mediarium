@@ -1,3 +1,4 @@
+import PlexSources from './PlexSources'
 import DebridCard from '../../components/DebridCard'
 import DownloadChecksCard, { UsenetRetentionCard } from '../../components/DownloadChecksCard'
 import DownloadClientCard from '../../components/DownloadClientCard'
@@ -6,7 +7,7 @@ import { useModules } from '../../ModulesContext'
 import UsenetClientCard from '../../components/UsenetClientCard'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api, type FriendsFirst, type DownloadsStatus, type Settings, type UsenetServer } from '../../api'
+import { api, type PlexPolicy, type FriendsFirst, type DownloadsStatus, type Settings, type UsenetServer } from '../../api'
 import FolderStatus from '../../components/FolderStatus'
 import Icon from '../../components/Icon'
 import Switch from '../../components/Switch'
@@ -87,11 +88,12 @@ function useDownloadsState() {
 // torrents alike.
 function FriendsFirstCard() {
   const [data, setData] = useState<FriendsFirst>()
+  const [draft, setDraft] = useState<PlexPolicy>()
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
-    if (busy) return
+    if (busy || draft) return
     let active = true
     let timer: ReturnType<typeof setTimeout>
     const refresh = async () => {
@@ -107,12 +109,13 @@ function FriendsFirstCard() {
     }
     void refresh()
     return () => { active = false; clearTimeout(timer) }
-  }, [busy])
+  }, [busy, draft])
 
-  async function change(source: 'plex' | 'audiobookshelf', enabled: boolean) {
+  async function change(source: 'plex' | 'audiobookshelf', enabled: boolean, policy?: PlexPolicy) {
     setBusy(true)
     try {
-      setData(await api.setFriendsFirst(source, enabled))
+      setData(await api.setFriendsFirst(source, enabled, policy))
+      setDraft(undefined)
       setFailed(false)
     } catch {
       setFailed(true)
@@ -124,13 +127,15 @@ function FriendsFirstCard() {
   return (
     <fieldset className="group folders">
       <legend>Friends First</legend>
-      <p>Use your shared libraries for everyone on this server. Skip new downloads when a match is found. If a check fails, downloads for that type wait.</p>
-      <Switch label="Check shared Plex movies and TV" checked={!!data?.plex} disabled={busy || !data} onChange={v => void change('plex', v)} />
+      <p>Use your shared libraries for everyone on this server. Skip new downloads when a match is found. Unavailable sources hold unmatched requests unless you allow fallback.</p>
+      <Switch label="Check shared Plex movies and TV" checked={!!data?.plex} disabled={busy || !data || !!draft} onChange={v => void change('plex', v)} />
       {data?.plex && <p>Movies · {data.status.movie}<br />Episodes · {data.status.episode}</p>}
-      <Switch label="Check Audiobookshelf for audiobooks" checked={!!data?.audiobookshelf} disabled={busy || !data} onChange={v => void change('audiobookshelf', v)} />
+      {data?.plex && data.policy && <PlexSources health={data.health} policy={draft ?? data.policy} busy={busy} dirty={!!draft}
+        edit={setDraft} save={policy => void change('plex', true, policy)} />}
+      <Switch label="Check Audiobookshelf for audiobooks" checked={!!data?.audiobookshelf} disabled={busy || !data || !!draft} onChange={v => void change('audiobookshelf', v)} />
       {data?.audiobookshelf && <p>Audiobooks · {data.status.audiobook}</p>}
-      <p>Checks are reused for up to 10 minutes. Switch a source off and on to check again.</p>
-      {failed && <p role="alert">Could not read or save Friends First. Reload and try again.</p>}
+      <p>Checks are reused for up to 10 minutes. Use Check now to refresh Plex.</p>
+      {failed && <p role="alert">Could not read or save Friends First. Check your connection and retry.</p>}
     </fieldset>
   )
 }

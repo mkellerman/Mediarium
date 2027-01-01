@@ -12,7 +12,7 @@ import (
 
 	"github.com/rdborg/mediarium/internal/books"
 	"github.com/rdborg/mediarium/internal/catalog"
-	"github.com/rdborg/mediarium/internal/catalog/plex"
+
 	"github.com/rdborg/mediarium/internal/library"
 )
 
@@ -24,7 +24,11 @@ var errFriendsPending = errors.New("Friends First: library check incomplete. Che
 
 // Each switch uses the account of the admin who enabled it, including for
 // scheduled jobs with no signed-in requester. Never pool other users' tokens.
-type friendOwners struct{ Plex, Shelf int64 }
+type friendOwners struct {
+	Plex, Shelf int64
+	PolicyOwner int64
+	Policy      plexPolicy
+}
 type friendState struct {
 	mu    sync.Mutex
 	scans map[string]*friendScan
@@ -35,6 +39,8 @@ type friendScan struct {
 	cancel context.CancelFunc
 	until  time.Time
 	index  *catalog.Index
+	health []plexHealth
+	hold   bool
 }
 
 func (s *Server) friendOwners() (o friendOwners, err error) {
@@ -62,8 +68,9 @@ func (s *Server) handleFriendsFirst(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Source  string `json:"source"`
-		Enabled *bool  `json:"enabled"`
+		Policy  *plexPolicy `json:"policy"`
+		Source  string      `json:"source"`
+		Enabled *bool       `json:"enabled"`
 	}
 	if r.Method == "PUT" && (decodeJSON(r, &req) != nil || req.Enabled == nil || (req.Source != "plex" && req.Source != "audiobookshelf")) {
 		writeError(w, 400, "Choose a library source and switch.")
@@ -83,6 +90,17 @@ func (s *Server) handleFriendsFirst(w http.ResponseWriter, r *http.Request) {
 			owner = uid
 		}
 		if req.Source == "plex" {
+			if req.Policy != nil && (o.Plex != uid || !*req.Enabled || !req.Policy.valid()) {
+				writeError(w, 400, "Invalid Plex settings or source owner.")
+				return
+			}
+			if owner > 0 && o.PolicyOwner != owner {
+				o.Policy = plexPolicy{}
+				o.PolicyOwner = owner
+			}
+			if req.Policy != nil {
+				o.Policy = *req.Policy
+			}
 			o.Plex = owner
 		} else {
 			o.Shelf = owner
@@ -97,20 +115,29 @@ func (s *Server) handleFriendsFirst(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			if prev := f.scans[kind]; prev != nil {
-				prev.cancel()
+				if prev.cancel != nil {
+					prev.cancel()
+				}
 				delete(f.scans, kind)
 			}
 			if owner > 0 {
-				s.startFriendScan(kind, owner)
+				s.startFriendScan(kind, owner, o.Policy)
 			}
 		}
 	}
+	health := map[string][]plexHealth{}
 	status := map[string]string{}
 	for _, kind := range []string{"movie", "episode", "audiobook"} {
 		if o.owner(kind) == 0 {
 			continue
 		}
 		scan := f.scans[kind]
+		if kind != "audiobook" && uid == o.Plex {
+			if scan == nil {
+				scan = s.startFriendScan(kind, uid, o.Policy)
+			}
+			health[kind] = scan.health
+		}
 		switch {
 		case scan == nil:
 			status[kind] = "Checks on next request"
@@ -118,18 +145,25 @@ func (s *Server) handleFriendsFirst(w http.ResponseWriter, r *http.Request) {
 			status[kind] = "Checking…"
 		case scan.index == nil:
 			status[kind] = "Unavailable or no matching library. Downloads held."
+		case scan.hold:
+			status[kind] = fmt.Sprintf("%d checked. Unconfirmed requests held.", scan.index.Count())
 		case time.Now().After(scan.until):
 			status[kind] = "Checks on next request"
 		default:
 			status[kind] = fmt.Sprintf("%d titles checked", scan.index.Count())
 		}
 	}
-	writeJSON(w, 200, map[string]any{"plex": o.Plex != 0, "audiobookshelf": o.Shelf != 0, "status": status})
+	reply := map[string]any{"plex": o.Plex != 0, "audiobookshelf": o.Shelf != 0, "status": status}
+	if uid == o.Plex {
+		reply["policy"] = o.Policy
+		reply["health"] = health
+	}
+	writeJSON(w, 200, reply)
 }
 
 // Caller holds friends.mu. Concurrent hunts share one bounded scan. No
 // provider I/O runs under either the queue lock or the settings lock.
-func (s *Server) startFriendScan(kind string, owner int64) *friendScan {
+func (s *Server) startFriendScan(kind string, owner int64, policy plexPolicy) *friendScan {
 	f := &s.friends
 	if f.scans == nil {
 		f.scans = make(map[string]*friendScan)
@@ -140,18 +174,26 @@ func (s *Server) startFriendScan(kind string, owner int64) *friendScan {
 	s.background(func() {
 		defer cancel()
 		var idx *catalog.Index
+		var health []plexHealth
+		var hold bool
 		defer func() {
 			f.mu.Lock()
 			defer f.mu.Unlock()
 			scan.index = idx
+			scan.health = health
+			scan.hold = hold
 			ttl := 10 * time.Minute
-			if idx == nil {
+			if idx == nil || hold {
 				ttl = time.Minute
 			}
 			scan.until = time.Now().Add(ttl)
 			close(scan.ready)
 		}()
-		sources, err := s.friendSources(ctx, kind, owner)
+		if kind != "audiobook" {
+			idx, health, hold = s.scanPlex(ctx, kind, owner, policy)
+			return
+		}
+		sources, err := s.shelfSources(owner)
 		if err == nil {
 			idx, _ = catalog.Scan(ctx, sources, kind)
 		}
@@ -159,55 +201,24 @@ func (s *Server) startFriendScan(kind string, owner int64) *friendScan {
 	return scan
 }
 
-func (s *Server) friendSources(ctx context.Context, kind string, owner int64) ([]catalog.Source, error) {
+func (s *Server) shelfSources(owner int64) ([]catalog.Source, error) {
 	var out []catalog.Source
-	if kind == "audiobook" {
-		accounts, providers, err := shelfProviders(os.Getenv("MEDIARIUM_ABS_ACCOUNTS_FILE"), owner)
-		if err != nil {
-			return nil, err
-		}
-		for _, a := range accounts {
-			out = append(out, catalog.Source{Provider: providers[a.ID], Origin: catalog.Origin{Name: a.Name, ServerID: a.ID, WebBase: a.webBase}})
-		}
-		return out, nil
-	}
-	row, found, err := s.watchlistRow(owner)
-	if err != nil || !found || row.Token == "" {
-		return nil, errFriendsPending
-	}
-	tv, err := s.watchlistPlexTV()
+	accounts, providers, err := shelfProviders(os.Getenv("MEDIARIUM_ABS_ACCOUNTS_FILE"), owner)
 	if err != nil {
-		return nil, errFriendsPending
+		return nil, err
 	}
-	servers, err := tv.Servers(ctx, row.Token)
-	if err != nil {
-		return nil, errFriendsPending
-	}
-	for _, res := range servers {
-		if res.Owned {
-			continue
-		}
-		var urls []string
-		for _, c := range res.Connections {
-			if !c.Local && !c.Relay {
-				urls = append(urls, c.URI)
-			}
-		}
-		p, err := plex.Connect(ctx, res.ClientIdentifier, res.AccessToken, urls)
-		if err != nil {
-			return nil, errFriendsPending
-		}
-		out = append(out, catalog.Source{Provider: p, Origin: catalog.Origin{Name: res.Name, ServerID: res.ClientIdentifier}})
+	for _, a := range accounts {
+		out = append(out, catalog.Source{Provider: providers[a.ID], Origin: catalog.Origin{Name: a.Name, ServerID: a.ID, WebBase: a.webBase}})
 	}
 	return out, nil
 }
 
 // Caller holds friends.mu.
-func (s *Server) currentFriendScan(kind string, owner int64) *friendScan {
+func (s *Server) currentFriendScan(kind string, owner int64, policy plexPolicy) *friendScan {
 	f := &s.friends
 	scan := f.scans[kind]
 	if scan == nil || scan.owner != owner || (!scan.until.IsZero() && time.Now().After(scan.until)) {
-		scan = s.startFriendScan(kind, owner)
+		scan = s.startFriendScan(kind, owner, policy)
 	}
 	return scan
 }
@@ -225,7 +236,7 @@ func (s *Server) friendIndex(kind string) (*catalog.Index, error) {
 		f.mu.Unlock()
 		return nil, nil
 	}
-	scan := s.currentFriendScan(kind, owner)
+	scan := s.currentFriendScan(kind, owner, o.Policy)
 	f.mu.Unlock()
 	select {
 	case <-scan.ready:
@@ -233,6 +244,9 @@ func (s *Server) friendIndex(kind string) (*catalog.Index, error) {
 		current := f.scans[kind] == scan
 		f.mu.Unlock()
 		if current && scan.index != nil {
+			if scan.hold {
+				return scan.index, errFriendsPending
+			}
 			return scan.index, nil
 		}
 	case <-time.After(8 * time.Second):

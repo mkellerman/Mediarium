@@ -6,8 +6,17 @@ Enabling a source starts an inventory scan. The card shows counts by type. Check
 
 * A match skips a new download. Movies use TMDB ID, with title and year when the shared item lacks an ID. Episodes use series name, season and episode number. Audiobooks use ASIN or title and author, without distinguishing narrators. Remakes with the same series name may match. Translated titles may be missed.
 * A pack that targets any shared episode is refused. Individual missing episodes remain eligible.
-* A complete check without a match allows the normal acquisition rules to run. No matching library, a failed source or an unfinished scan holds new grabs for that type. A request waits up to eight seconds. A scan can run for three minutes. Failed scans can retry on demand after one minute. Retry a refused manual request yourself. Automatic searches can try again on their next run. There is no pending download created by a refusal.
+* A complete check without a match allows the normal acquisition rules to run. An unfinished scan, failed account discovery or an unavailable required server holds new grabs. A deliberately excluded Plex library does not block fallback. A request waits up to eight seconds. A scan can run for three minutes. Failed scans can retry on demand after one minute. Retry a refused manual request yourself. Automatic searches can try again on their next run. There is no pending download created by a refusal.
 * The check runs before enqueueing movies, TV and audiobooks, including retries that create a new queue entry. Some indexer searches and RSS reads can still occur. Existing queue entries, unclassified links, music, ebooks and the YouTube archiver are outside its scope.
+
+## Plex source controls
+
+The administrator who enabled Plex can manage servers in Download Rules. Save and check Plex applies edits together. Check now refreshes the inventory without changing any rule. Use the ID suffix to distinguish registrations with similar names. Disabling a server prevents connections to it. Re-enable and save to retrieve its libraries.
+
+* Each server has independent movie and episode results. Healthy libraries remain visible when another fails. The default holds unmatched requests on failure. Enable “Continue to other sources” on a specific server to ignore its failed checks, including incomplete library pages. This can result in a duplicate. Account discovery errors still hold requests.
+* Library switches exclude sections before scanning. New sections default to included. If all sources for a type are deliberately excluded, normal acquisition can proceed.
+* English first and French first rank the preferred language above unspecified and other languages. Only modes exclude unknown and other languages. Assign a language per section to override labels like Films EN and Films FR. These are library preferences, not stream inspection.
+* Lower priority numbers rank earlier within each language group. Ties use name then server ID. Badges show the first matching item per server. The permission hint is independent of matching. See [Plex transfer feasibility](plex-transfer-feasibility.md) for the proposed import path.
 
 ## Test without downloads
 

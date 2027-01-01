@@ -64,7 +64,21 @@ func connect(ctx context.Context, id, token string, addresses []string, rt http.
 	return nil, unavailable
 }
 
+// DownloadPermission is only a server hint. Missing flags remain unknown.
+func DownloadPermission(ctx context.Context, source catalog.Provider) *bool {
+	p, ok := source.(*provider)
+	if !ok {
+		return nil
+	}
+	c, err := p.get(ctx, "/")
+	if err != nil {
+		return nil
+	}
+	return c.AllowSync
+}
+
 type container struct {
+	AllowSync *bool  `json:"allowSync"`
 	Machine   string `json:"machineIdentifier"`
 	Size      *int
 	Offset    *int

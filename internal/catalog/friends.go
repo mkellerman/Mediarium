@@ -12,6 +12,8 @@ import (
 // (or its token) in the cache.
 type Origin struct {
 	Name, ServerID, WebBase string
+	Priority, LanguageRank  int
+	Language                string
 }
 type Source struct {
 	Provider
@@ -22,7 +24,9 @@ type Location struct {
 	ItemID string
 }
 
+// Independent shards keep complete libraries usable when a peer is down.
 type Index struct {
+	shards   []*Index
 	movies   map[int][]Location
 	films    map[film][]Location
 	shows    map[episode][]Location
@@ -43,13 +47,25 @@ type book struct{ title, author string }
 func clean(s string) string { return strings.ToLower(strings.Join(strings.Fields(s), " ")) }
 
 func (x *Index) MovieLocations(id int, title string, year int) []Location {
-	return slices.Concat(x.movies[id], x.films[film{clean(title), year}])
+	result := slices.Concat(x.movies[id], x.films[film{clean(title), year}])
+	for _, part := range x.shards {
+		result = append(result, part.MovieLocations(id, title, year)...)
+	}
+	return result
 }
 func (x *Index) EpisodeLocations(title string, season, number int) []Location {
-	return x.shows[episode{clean(title), season, number}]
+	result := x.shows[episode{clean(title), season, number}]
+	for _, part := range x.shards {
+		result = append(result, part.EpisodeLocations(title, season, number)...)
+	}
+	return result
 }
 func (x *Index) AudiobookLocations(asin, title, author string) []Location {
-	return slices.Concat(x.editions[clean(asin)], x.books[book{clean(title), clean(author)}])
+	result := slices.Concat(x.editions[clean(asin)], x.books[book{clean(title), clean(author)}])
+	for _, part := range x.shards {
+		result = append(result, part.AudiobookLocations(asin, title, author)...)
+	}
+	return result
 }
 func (x *Index) Movie(id int, title string, year int) bool {
 	return len(x.MovieLocations(id, title, year)) > 0
@@ -147,4 +163,12 @@ func Scan(ctx context.Context, sources []Source, kind string) (*Index, error) {
 		return nil, incomplete
 	}
 	return x, nil
+}
+
+func Combine(parts ...*Index) *Index {
+	out := &Index{shards: parts}
+	for _, p := range parts {
+		out.count += p.Count()
+	}
+	return out
 }
