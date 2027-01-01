@@ -3908,7 +3908,7 @@ export interface FriendQuery {
   asin?: string
   seriesId?: number
 }
-export interface FriendLink { name: string; url: string }
+export interface FriendLink { name: string; url: string; appUrl?: string }
 export interface FriendAvailability {
   state: 'off' | 'checking' | 'unavailable' | 'ready'
   links?: FriendLink[]

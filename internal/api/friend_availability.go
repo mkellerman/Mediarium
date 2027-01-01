@@ -11,8 +11,9 @@ import (
 )
 
 type friendLink struct {
-	Name string `json:"name"`
-	URL  string `json:"url"`
+	Name   string `json:"name"`
+	URL    string `json:"url"`
+	AppURL string `json:"appUrl"`
 }
 type friendAnswer struct {
 	State    string                 `json:"state"`
@@ -36,21 +37,24 @@ func friendLinks(kind string, locations []catalog.Location) []friendLink {
 		if name == "" {
 			name = src.ServerID
 		}
-		var href string
+		var href, appURL string
 		if kind == "audiobook" {
 			u, err := url.Parse(src.WebBase)
 			if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.ForceQuery {
 				continue
 			}
+			// iOS registers this scheme for launch. There is no verified book route.
+			appURL = "audiobookshelf://"
 			href = u.JoinPath("item", loc.ItemID).String()
 		} else {
 			if !friendSegment.MatchString(src.ServerID) {
 				continue
 			}
+			appURL = "plex://libraries/" + src.ServerID + "/unmatched/" + url.QueryEscape("/library/metadata/"+loc.ItemID)
 			href = "https://app.plex.tv/desktop/#!/server/" + src.ServerID + "/details?key=" + url.QueryEscape("/library/metadata/"+loc.ItemID)
 		}
 		seen[src.ServerID] = true
-		links = append(links, friendLink{name, href})
+		links = append(links, friendLink{Name: name, URL: href, AppURL: appURL})
 	}
 	sort.SliceStable(links, func(i, j int) bool { return links[i].Name < links[j].Name })
 	return links

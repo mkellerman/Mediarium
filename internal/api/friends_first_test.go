@@ -89,14 +89,14 @@ func TestPreviewFriendLinks(t *testing.T) {
 	locations := []catalog.Location{{Origin: p, ItemID: "13"}, {Origin: p, ItemID: "14"}, {Origin: q, ItemID: "13"}}
 	for _, kind := range []string{"movie", "episode"} {
 		links := friendLinks(kind, locations)
-		if len(links) != 2 || links[0].Name != "Alex" || links[1].URL != "https://app.plex.tv/desktop/#!/server/alpha/details?key=%2Flibrary%2Fmetadata%2F13" {
+		if len(links) != 2 || links[0].Name != "Alex" || links[1].AppURL != "plex://libraries/alpha/unmatched/%2Flibrary%2Fmetadata%2F13" || links[1].URL != "https://app.plex.tv/desktop/#!/server/alpha/details?key=%2Flibrary%2Fmetadata%2F13" {
 			t.Fatal(links)
 		}
 	}
 	a := &catalog.Origin{Name: "Reader", ServerID: "shelf", WebBase: "https://books.example/abs"}
 	loc := catalog.Location{Origin: a, ItemID: "abc-123"}
 	links := friendLinks("audiobook", []catalog.Location{loc, loc})
-	if len(links) != 1 || links[0].URL != "https://books.example/abs/item/abc-123" {
+	if len(links) != 1 || links[0].AppURL != "audiobookshelf://" || links[0].URL != "https://books.example/abs/item/abc-123" {
 		t.Fatal(links)
 	}
 	for _, bad := range []string{"https://user:token@books.example", "https://books.example?token=secret", "javascript:alert(1)"} {
