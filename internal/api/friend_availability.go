@@ -11,6 +11,8 @@ import (
 )
 
 type friendLink struct {
+	Server   string `json:"server,omitempty"`
+	Item     string `json:"item,omitempty"`
 	Name     string `json:"name"`
 	URL      string `json:"url"`
 	AppURL   string `json:"appUrl"`
@@ -73,7 +75,12 @@ func friendLinks(kind string, locations []catalog.Location) []friendLink {
 			href = "https://app.plex.tv/desktop/#!/server/" + src.ServerID + "/details?key=" + url.QueryEscape("/library/metadata/"+loc.ItemID)
 		}
 		seen[src.ServerID] = true
-		links = append(links, friendLink{Name: name, URL: href, AppURL: appURL, Language: src.Language})
+		link := friendLink{Name: name, URL: href, AppURL: appURL, Language: src.Language}
+		if src.Importable && kind != "audiobook" {
+			link.Server = src.ServerID
+			link.Item = loc.ItemID
+		}
+		links = append(links, link)
 	}
 	return links
 }

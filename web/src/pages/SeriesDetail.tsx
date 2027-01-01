@@ -731,7 +731,7 @@ function SeriesPage() {
                       <td>{e.episode}</td>
                       <td>
                         {e.title || <span style={{ color: 'var(--text-dim)' }}>{t('TBA')}</span>}
-                        <FriendLinks links={friends?.episodes?.[e.id]} />
+                        <FriendLinks episodeId={e.status === 'missing' ? e.id : undefined} links={friends?.episodes?.[e.id]} />
                         {e.status === 'downloaded' && <FileChips info={e.fileInfo} className="compact" />}
                         {e.status === 'downloaded' && <ShortFile compact note={e.shortFile} onRedo={admin ? () => void redoShortFile(e) : undefined} />}
                         {e.status === 'downloaded' && e.filePath && canManage && (

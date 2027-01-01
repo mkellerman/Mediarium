@@ -216,6 +216,11 @@ func (s *Server) discardItem(item queue.Item) {
 // is harmless, which is how Resume checks an item before putting it back in
 // the download line.
 func (s *Server) preparePipeline(item queue.Item) (func(), error) {
+	if item.Protocol == plexProtocol {
+		if _, e := s.plexQueueJob(item); e != nil {
+			return nil, e
+		}
+	}
 	protocol := indexers.Protocol(item.Protocol)
 	if protocol == "" {
 		protocol = indexers.ProtocolUsenet
@@ -239,6 +244,9 @@ func (s *Server) preparePipeline(item queue.Item) (func(), error) {
 			return nil, errors.New("That show isn't in your library any more.")
 		}
 		season, episodes := s.resolveTVTargetFor(series, item.ReleaseTitle, item.Season, item.Episode)
+		if protocol == plexProtocol {
+			season, episodes = item.Season, []int{item.Episode}
+		}
 		if season == 0 && len(episodes) == 0 {
 			return nil, errors.New("Couldn't tell which season this download is for.")
 		}

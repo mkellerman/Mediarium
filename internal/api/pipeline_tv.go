@@ -226,7 +226,7 @@ func (s *Server) runTVPipeline(queueID int64, series library.Series, season int,
 		_ = s.QueueRepo.SetStatus(queueID, queue.StatusFailed, plain)
 		noteDownloadFailure(queueID, series.Title, fmt.Sprintf("/series/%d", series.ID), stepErr)
 		s.doctorNoteFailure(queueID, stepErr)
-		blocklisted := isBadRelease(stepErr) && s.blocklistBadRelease(queueID, releaseTitle, protocol, 0, series.ID, stepErr)
+		blocklisted := protocol != plexProtocol && isBadRelease(stepErr) && s.blocklistBadRelease(queueID, releaseTitle, protocol, 0, series.ID, stepErr)
 		releaseTargets()
 		message := fmt.Sprintf("%s: %s", series.Title, plain)
 		_ = s.QueueRepo.LogSeriesActivity(series.ID, "failed", message)
@@ -308,6 +308,9 @@ func (s *Server) runTVPipeline(queueID int64, series library.Series, season int,
 	namedByReleaseCount, namedByPresetCount := 0, 0
 	for _, file := range files {
 		fileSeason, fileEpisodes := s.tvFileEpisodes(file, season, fileTargets, mapper)
+		if protocol == plexProtocol && len(targets) == 1 {
+			fileSeason, fileEpisodes = targets[0].Season, []int{targets[0].Episode}
+		}
 		if len(fileEpisodes) == 0 {
 			continue // e.g. an extra that isn't recognisably an episode of this show
 		}

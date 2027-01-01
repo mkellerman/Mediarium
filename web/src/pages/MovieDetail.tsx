@@ -455,7 +455,7 @@ function MoviePage() {
           )
         }
       >
-        <FriendBadges kind="movie" tmdbId={movie.tmdbId} title={movie.title} year={movie.year} />
+        <FriendBadges movieId={movie.status === 'missing' ? movie.libraryId : undefined} kind="movie" tmdbId={movie.tmdbId} title={movie.title} year={movie.year} />
         {inLibrary && movie.status === 'missing' && movie.libraryId && <SearchStatus kind="movie" id={movie.libraryId} />}
         {inLibrary && (
           <div className="title-controls">

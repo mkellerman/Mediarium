@@ -45,6 +45,7 @@ export default function PlexSources({ health, policy, busy, dirty, edit, save }:
         <Switch label="Use this server" checked={!rule.disabled} disabled={busy} onChange={v => patch({ disabled: !v })} />
         {!rule.disabled && <>
           <p>Movies · {summary(m)}<br />TV · {summary(e)}<br />Plex download hint · {hint == null ? 'Unknown' : hint ? 'Allowed' : 'Denied'}</p>
+          <Switch label="Allow manual imports of authorized Plex videos" checked={!!rule.imports} disabled={busy || (!rule.imports && hint !== true)} onChange={v => patch({ imports: v })} />
           <label>Priority
             <input type="number" min={1} max={999} value={rule.priority ?? 100} disabled={busy}
               onChange={ev => patch({ priority: Math.max(1, Math.min(999, Math.trunc(Number(ev.target.value)))) })} />
@@ -70,6 +71,6 @@ export default function PlexSources({ health, policy, busy, dirty, edit, save }:
       <button type="button" className={dirty ? 'primary' : ''} disabled={busy} onClick={() => save(policy)}>{dirty ? 'Save and check Plex' : 'Check now'}</button>
       {dirty && <button type="button" disabled={busy} onClick={() => edit()}>Cancel</button>}
     </div>
-    <p>Permission is reported by Plex. These checks read metadata only.</p>
+    <p>Checking reads metadata only. Enable imports only where the server owner allows local copies.</p>
   </>
 }

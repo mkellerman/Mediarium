@@ -85,11 +85,18 @@ type container struct {
 	TotalSize *int
 	Directory []struct{ Key, Title, Type string }
 	Metadata  []struct {
-		RatingKey, Title, Type, GrandparentTitle string
-		Year                                     int
-		ParentIndex, Index                       *int
-		Guid                                     []struct{ ID string }
-		Media                                    []struct{ VideoResolution, VideoCodec, Container string }
+		RatingKey, Title, Type, GrandparentTitle, GrandparentRatingKey string
+		LibrarySectionID                                               json.Number
+		Year                                                           int
+		ParentIndex, Index                                             *int
+		Guid                                                           []struct{ ID string }
+		Media                                                          []struct {
+			VideoResolution, VideoCodec, Container string
+			Part                                   []struct {
+				Key, Container string
+				Size           int64
+			}
+		}
 	}
 }
 

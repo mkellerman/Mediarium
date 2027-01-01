@@ -1874,7 +1874,7 @@ export interface QueueItem {
   title: string
   subtitle?: string
   posterUrl?: string
-  protocol: 'usenet' | 'torrent' | 'soulseek'
+  protocol: 'usenet' | 'torrent' | 'soulseek' | 'plex'
   addedAt?: string
   completedAt?: string
   releaseTitle: string
@@ -3908,7 +3908,7 @@ export interface FriendQuery {
   asin?: string
   seriesId?: number
 }
-export interface FriendLink { language?: string; name: string; url: string; appUrl?: string }
+export interface FriendLink { server?: string; item?: string; language?: string; name: string; url: string; appUrl?: string }
 export interface FriendAvailability {
   state: 'off' | 'checking' | 'unavailable' | 'ready'
   links?: FriendLink[]
@@ -3917,6 +3917,7 @@ export interface FriendAvailability {
 
 export interface PlexLibraryRule { disabled?: boolean; language?: string }
 export interface PlexServerRule {
+  imports?: boolean
   priority?: number
   disabled?: boolean
   skipOffline?: boolean
@@ -3943,6 +3944,8 @@ export interface FriendsFirst {
 }
 
 export const api = {
+  importPlex: (request: { movieId?: number; episodeId?: number; server: string; item: string }) =>
+    post<{ queueId: number }>('/friends/plex/import', request),
   friendAvailability: (query: FriendQuery) => post<FriendAvailability>('/friends/availability', query),
   getFriendsFirst: () => get<FriendsFirst>('/settings/friends-first'),
   setFriendsFirst: (source: 'plex' | 'audiobookshelf', enabled: boolean, policy?: PlexPolicy) =>

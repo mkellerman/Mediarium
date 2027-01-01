@@ -7,6 +7,7 @@ import { copyText } from './CopyBox'
 import { useToast } from './Toast'
 import { api, isAdmin, type FriendAvailability, type FriendLink, type FriendQuery } from '../api'
 import { useAuth } from '../AuthContext'
+import { useConfirm } from './ConfirmProvider'
 import Icon from './Icon'
 
 export function useFriendAvailability({ kind, title, tmdbId, year, author, asin, seriesId }: FriendQuery) {
@@ -92,7 +93,29 @@ function PlaybackOptions({ link, book, onClose }: { link: FriendLink; book?: str
   )
 }
 
-export function FriendLinks({ links, book }: { links?: FriendLink[]; book?: string }) {
+function ImportButton({ link, movieId, episodeId }: { link: FriendLink; movieId?: number; episodeId?: number }) {
+  const confirm = useConfirm()
+  const toast = useToast()
+  const [state, setState] = useState<'ready' | 'checking' | 'queued'>('ready')
+  async function start() {
+    if (!link.server || !link.item || state !== 'ready') return
+    if (!await confirm({ title: t('Import from {name}?', { name: link.name }), body: t('Save the original video in your local library. Continue only if you have permission to keep a copy.'), confirmLabel: t('Import') })) return
+    setState('checking')
+    try {
+      await api.importPlex({ movieId, episodeId, server: link.server, item: link.item })
+      setState('queued')
+      toast.success(t('Plex import queued.'))
+    } catch (err) {
+      setState('ready')
+      toast.error(err instanceof Error ? err.message : t('Could not queue Plex import.'))
+    }
+  }
+  return <button type="button" className="btn-sm" disabled={state !== 'ready'} onClick={() => void start()} aria-label={t('Import from {name}', { name: link.name })}>
+    {state === 'ready' ? t('Import') : state === 'queued' ? t('Queued') : t('Checking…')}
+  </button>
+}
+
+export function FriendLinks({ links, book, movieId, episodeId }: { links?: FriendLink[]; book?: string; movieId?: number; episodeId?: number }) {
   const [selected, setSelected] = useState<string>()
   if (!links?.length) return null
   const audio = book !== undefined
@@ -103,13 +126,14 @@ export function FriendLinks({ links, book }: { links?: FriendLink[]; book?: stri
     <div className="title-links" role="group" aria-label={t('Available from friends')} style={{ display: 'flex', flexWrap: 'wrap', gap: 6, margin: '6px 0' }}>
       {links.map(link => {
         const app = iphone && link.appUrl
-        return <div key={link.url} style={{ display: 'flex', alignItems: 'center', gap: 4, maxWidth: '100%' }}>
+        return <div key={link.url} style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 4, maxWidth: '100%' }}>
           <a className="link-pill" href={app || link.url} target={app ? undefined : '_blank'} rel="noopener noreferrer"
             aria-label={app ? t('Open {service} for {name}', { service, name: link.name }) : t('Open {service} for {name} in a new tab', { service, name: link.name })}
             style={{ whiteSpace: 'normal', overflowWrap: 'anywhere', minHeight: iphone ? 44 : undefined }}>
             <MediaServerMark kind={audio ? 'audiobookshelf' : 'plex'} size={16} />
             <bdi>{link.name}</bdi>{link.language && ' · ' + link.language.toUpperCase()} · {t('Open {service}', { service })} <Icon name="external" size={12} />
           </a>
+          {link.server && link.item && !!(movieId || episodeId) && <ImportButton link={link} movieId={movieId} episodeId={episodeId} />}
           {app && <button type="button" className="icon-btn" aria-haspopup="dialog"
             aria-label={audio ? t('Audiobook and browser options for {name}', { name: link.name }) : t('Apple TV and browser options for {name}', { name: link.name })}
             style={{ minWidth: 44, minHeight: 44 }} onClick={() => setSelected(link.url)}>
@@ -122,10 +146,10 @@ export function FriendLinks({ links, book }: { links?: FriendLink[]; book?: stri
   )
 }
 
-export function FriendBadges(query: FriendQuery) {
+export function FriendBadges(query: FriendQuery & { movieId?: number }) {
   const data = useFriendAvailability(query)
   return <>
     <FriendStatus data={data} />
-    <FriendLinks links={data?.links} book={query.kind === 'audiobook' ? query.title : undefined} />
+    <FriendLinks movieId={query.movieId} links={data?.links} book={query.kind === 'audiobook' ? query.title : undefined} />
   </>
 }

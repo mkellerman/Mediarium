@@ -324,7 +324,7 @@ function QueueDetails({ q, admin }: { q: QueueItem; admin: boolean }) {
           </>
         )}
         <dt>{t('Source')}</dt>
-        <dd>{q.protocol === 'torrent' ? 'Torrent' : q.protocol === 'soulseek' ? 'Soulseek' : 'Usenet'}</dd>
+        <dd>{q.protocol === 'plex' ? 'Plex' : q.protocol === 'torrent' ? 'Torrent' : q.protocol === 'soulseek' ? 'Soulseek' : 'Usenet'}</dd>
         {q.category && (
           <>
             <dt>{t('Category')}</dt>
@@ -454,8 +454,8 @@ function QueueRow({ q, admin, busy, act, stop, remove, blocklistIt, picked, onPi
           {link ? <Link to={link}>{q.title}</Link> : <span>{q.title}</span>}
           {q.subtitle && <span className="badge">{q.subtitle}</span>}
           <span className={`badge ${q.status === 'completed' ? 'downloaded' : q.status}`}>{statusLabel(q)}</span>
-          <span className="qproto" title={q.protocol === 'torrent' ? 'Torrent' : q.protocol === 'soulseek' ? 'Soulseek' : 'Usenet'}>
-            {q.protocol === 'torrent' ? 'torrent' : q.protocol === 'soulseek' ? 'soulseek' : 'usenet'}
+          <span className="qproto" title={q.protocol === 'plex' ? 'Plex' : q.protocol === 'torrent' ? 'Torrent' : q.protocol === 'soulseek' ? 'Soulseek' : 'Usenet'}>
+            {q.protocol === 'plex' ? 'plex' : q.protocol === 'torrent' ? 'torrent' : q.protocol === 'soulseek' ? 'soulseek' : 'usenet'}
           </span>
           {q.category && (
             <span className="badge qcat" title={t('Torrent category')}>
@@ -1468,4 +1468,3 @@ export default function Queue() {
     </div>
   )
 }
-

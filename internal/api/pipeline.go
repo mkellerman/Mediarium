@@ -81,7 +81,7 @@ func (s *Server) runPipeline(queueID, movieID int64, movieTitle string, movieYea
 		_ = s.QueueRepo.SetStatus(queueID, queue.StatusFailed, plain)
 		noteDownloadFailure(queueID, movieTitle, fmt.Sprintf("/title/%d", tmdbID), stepErr)
 		s.doctorNoteFailure(queueID, stepErr)
-		blocklisted := isBadRelease(stepErr) && s.blocklistBadRelease(queueID, releaseTitle, protocol, movieID, 0, stepErr)
+		blocklisted := protocol != plexProtocol && isBadRelease(stepErr) && s.blocklistBadRelease(queueID, releaseTitle, protocol, movieID, 0, stepErr)
 		_ = s.MovieRepo.SetStatus(movieID, restoreStatus, "", "")
 		message := fmt.Sprintf("%s: %s", movieTitle, plain)
 		_ = s.QueueRepo.LogActivity(movieID, "failed", message)
@@ -277,6 +277,9 @@ func (s *Server) runPipeline(queueID, movieID int64, movieTitle string, movieYea
 // imported. Callers own the downloading status transition and their own
 // failure handling.
 func (s *Server) prepareDownload(ctx context.Context, queueID int64, downloadURL string, protocol indexers.Protocol) (string, error) {
+	if protocol == plexProtocol {
+		return s.downloadPlex(ctx, queueID, downloadURL)
+	}
 	incompleteDir := s.workDirFor(queueID)
 	// Usenet releases go to an external downloader (SABnzbd, NZBGet) when the
 	// person chose that.

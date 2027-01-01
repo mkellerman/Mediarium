@@ -743,6 +743,7 @@ func (s *Server) protectedRoutes() *routeTable {
 	// Downloads: watch and retry.
 	member.HandleFunc("GET /api/queue", revalidated(s.handleListQueue))
 	member.HandleFunc("GET /api/queue/count", s.handleQueueCount)
+	admin.HandleFunc("POST /api/friends/plex/import", s.handlePlexImport)
 	admin.HandleFunc("POST /api/friends/availability", s.handleFriendAvailability)
 	admin.HandleFunc("GET /api/settings/friends-first", s.handleFriendsFirst)
 	admin.HandleFunc("PUT /api/settings/friends-first", s.handleFriendsFirst)

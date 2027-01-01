@@ -405,6 +405,9 @@ var errNotRetryable = errors.New("Only a failed or stopped download can be retri
 // retryQueueItem is Retry on one download (see handleRetryQueueItem), shared
 // with the bulk action. It answers the new queue item.
 func (s *Server) retryQueueItem(item queue.Item) (int64, error) {
+	if item.Protocol == plexProtocol {
+		return 0, errors.New("Retry from the title’s Plex Import button to confirm current access.")
+	}
 	// An album that is only waiting for MusicBrainz keeps its files: Retry
 	// repeats the import from them, it does not download again.
 	if s.retryMusicImport(item) {

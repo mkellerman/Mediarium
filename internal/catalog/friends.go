@@ -11,9 +11,10 @@ import (
 // Origin contains public navigation metadata only. Never retain a provider
 // (or its token) in the cache.
 type Origin struct {
-	Name, ServerID, WebBase string
-	Priority, LanguageRank  int
-	Language                string
+	Name, ServerID, WebBase, Section string
+	Importable                       bool
+	Priority, LanguageRank           int
+	Language                         string
 }
 type Source struct {
 	Provider

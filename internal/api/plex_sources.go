@@ -17,6 +17,7 @@ type plexPolicy struct {
 	Servers  map[string]plexRule `json:"servers"`
 }
 type plexRule struct {
+	Imports     bool                       `json:"imports"`
 	Disabled    bool                       `json:"disabled"`
 	Priority    int                        `json:"priority"`
 	SkipOffline bool                       `json:"skipOffline"`
@@ -149,7 +150,7 @@ func scanSections(ctx context.Context, p catalog.Provider, h plexHealth, kind st
 		if priority == 0 {
 			priority = 100
 		}
-		src := catalog.Source{Provider: oneSection{p, l}, Origin: catalog.Origin{Name: h.Name, ServerID: h.ID, Priority: priority, Language: lang, LanguageRank: rank}}
+		src := catalog.Source{Provider: oneSection{p, l}, Origin: catalog.Origin{Name: h.Name, ServerID: h.ID, Section: l.ID, Importable: rule.Imports && h.Download != nil && *h.Download, Priority: priority, Language: lang, LanguageRank: rank}}
 		part, err := catalog.Scan(ctx, []catalog.Source{src}, kind)
 		if err != nil {
 			failed = true
