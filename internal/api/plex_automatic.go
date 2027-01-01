@@ -181,7 +181,7 @@ func (s *Server) huntPlex(ctx context.Context, movies []library.Movie) {
 		if idx == nil {
 			return
 		}
-		wants, e := s.tvWants(profiles, tvScope{})
+		wants, _, e := s.tvWants(profiles, tvScope{})
 		if e != nil {
 			return
 		}
