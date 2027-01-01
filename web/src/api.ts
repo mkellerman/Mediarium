@@ -3917,6 +3917,8 @@ export interface FriendAvailability {
 
 export interface PlexLibraryRule { disabled?: boolean; language?: string }
 export interface PlexServerRule {
+  autoMovies?: boolean
+  autoEpisodes?: boolean
   imports?: boolean
   priority?: number
   disabled?: boolean
@@ -3928,6 +3930,7 @@ export interface PlexPolicy {
   servers: Record<string, PlexServerRule> | null
 }
 export interface PlexHealth {
+  verified: boolean
   id: string
   name: string
   state: string

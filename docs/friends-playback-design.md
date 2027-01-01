@@ -71,3 +71,7 @@ Only expose **Play on [device]** after the installed Plex receiver has demonstra
 - [Plex Companion compatibility and version caveat](https://support.plex.tv/articles/203082707-supported-plex-companion-apps/)
 - [Apple AirPlay guide](https://support.apple.com/en-ca/guide/tv/atvbf2be9ef7/tvos)
 - [Audiobookshelf iOS registration](https://github.com/advplyr/audiobookshelf-app/blob/master/ios/App/App/Info.plist) and [URL handling](https://github.com/advplyr/audiobookshelf-app/blob/master/components/connection/ServerConnectForm.vue)
+
+## Separate local import action
+
+For a missing movie or episode on an import-enabled server, place Import beside the existing handoff controls. Confirm the selected source and local-copy permission before queueing. Show Checking and Queued states, then use the existing queue for progress. Opening a streaming link, viewing a badge or browsing a book never requests a video transfer. Scheduled imports have independent, verified opt-ins in Download rules.

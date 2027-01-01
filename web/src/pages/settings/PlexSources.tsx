@@ -42,10 +42,15 @@ export default function PlexSources({ health, policy, busy, dirty, edit, save }:
       const libs = [...(m?.libraries ?? []), ...(e?.libraries ?? [])]
       return <fieldset key={id} className="group folders">
         <legend><bdi>{name}</bdi> · {id.slice(-6)}</legend>
-        <Switch label="Use this server" checked={!rule.disabled} disabled={busy} onChange={v => patch({ disabled: !v })} />
+        <Switch label="Use this server" checked={!rule.disabled} disabled={busy} onChange={v => patch(v ? { disabled: false } : { disabled: true, autoMovies: false, autoEpisodes: false })} />
         {!rule.disabled && <>
           <p>Movies · {summary(m)}<br />TV · {summary(e)}<br />Plex download hint · {hint == null ? 'Unknown' : hint ? 'Allowed' : 'Denied'}</p>
-          <Switch label="Allow manual imports of authorized Plex videos" checked={!!rule.imports} disabled={busy || (!rule.imports && hint !== true)} onChange={v => patch({ imports: v })} />
+          <Switch label="Allow manual imports of authorized Plex videos" checked={!!rule.imports} disabled={busy || (!rule.imports && hint !== true)} onChange={v => patch(v ? { imports: true } : { imports: false, autoMovies: false, autoEpisodes: false })} />
+          {rule.imports && <>
+            <Switch label="Automatically import missing movies" checked={!!rule.autoMovies} disabled={busy || (!rule.autoMovies && (!m?.verified || m.download !== true))} onChange={v => patch({ autoMovies: v })} />
+            <Switch label="Automatically import missing episodes" checked={!!rule.autoEpisodes} disabled={busy || (!rule.autoEpisodes && (!e?.verified || e.download !== true))} onChange={v => patch({ autoEpisodes: v })} />
+            <p>Each switch unlocks after a manual import of that type from this server. Only monitored, missing titles are eligible during scheduled searches.</p>
+          </>}
           <label>Priority
             <input type="number" min={1} max={999} value={rule.priority ?? 100} disabled={busy}
               onChange={ev => patch({ priority: Math.max(1, Math.min(999, Math.trunc(Number(ev.target.value)))) })} />

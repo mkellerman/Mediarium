@@ -17,11 +17,13 @@ type plexPolicy struct {
 	Servers  map[string]plexRule `json:"servers"`
 }
 type plexRule struct {
-	Imports     bool                       `json:"imports"`
-	Disabled    bool                       `json:"disabled"`
-	Priority    int                        `json:"priority"`
-	SkipOffline bool                       `json:"skipOffline"`
-	Libraries   map[string]plexLibraryRule `json:"libraries"`
+	AutoMovies   bool                       `json:"autoMovies"`
+	AutoEpisodes bool                       `json:"autoEpisodes"`
+	Imports      bool                       `json:"imports"`
+	Disabled     bool                       `json:"disabled"`
+	Priority     int                        `json:"priority"`
+	SkipOffline  bool                       `json:"skipOffline"`
+	Libraries    map[string]plexLibraryRule `json:"libraries"`
 }
 type plexLibraryRule struct {
 	Disabled bool   `json:"disabled"`
@@ -38,7 +40,7 @@ func (p plexPolicy) valid() bool {
 		return false
 	}
 	for id, r := range p.Servers {
-		if !friendSegment.MatchString(id) || r.Priority < 0 || r.Priority > 999 || len(r.Libraries) > 500 {
+		if (r.AutoMovies || r.AutoEpisodes) && (!r.Imports || r.Disabled) || !friendSegment.MatchString(id) || r.Priority < 0 || r.Priority > 999 || len(r.Libraries) > 500 {
 			return false
 		}
 		for k, v := range r.Libraries {
@@ -95,6 +97,7 @@ func (p plexPolicy) rank(lang string) (int, bool) {
 }
 
 type plexHealth struct {
+	Verified  bool              `json:"verified"`
 	ID        string            `json:"id"`
 	Name      string            `json:"name"`
 	State     string            `json:"state"`

@@ -124,7 +124,7 @@ func (s *Server) resolvePlex(ctx context.Context, j plexJob) (catalog.Provider, 
 	var zero plex.File
 	o, e := s.friendOwners()
 	rule := o.Policy.Servers[j.Request.Server]
-	if e != nil || o.Plex != j.Owner || j.Owner <= 0 || rule.Disabled || !rule.Imports {
+	if e != nil || o.Plex != j.Owner || j.Owner <= 0 || rule.Disabled || !rule.Imports || (j.Automatic && (!s.automationEnabled() || !s.autoPlexAllowed(o, j.Request.Server, j.Target.Kind))) {
 		return nil, zero, errPlexSource
 	}
 	row, found, e := s.watchlistRow(j.Owner)
@@ -190,6 +190,9 @@ func (s *Server) enqueuePlex(j plexJob, by origin.Origin) (int64, error) {
 		return 0, errPlexSource
 	}
 	item := queue.Item{MovieID: j.Request.Movie, SeriesID: j.Series, Season: j.Target.Season, Episode: j.Target.Episode, ReleaseTitle: j.release(), Protocol: plexProtocol, NZBURL: sealed, SizeBytes: j.File.Size, Priority: queue.PriorityManual, Origin: by}
+	if j.Automatic {
+		item.Priority = queue.PriorityAutomatic
+	}
 	var queued bool
 	defer func() {
 		if queued {
@@ -198,6 +201,14 @@ func (s *Server) enqueuePlex(j plexJob, by origin.Origin) (int64, error) {
 	}()
 	s.grabMu.Lock()
 	defer s.grabMu.Unlock()
+	if j.Automatic {
+		if !s.autoGrabRoom() || !s.automationEnabled() {
+			return 0, errPlexSource
+		}
+		if err := s.checkAutoPlex(j); err != nil {
+			return 0, err
+		}
+	}
 	current, series, e := s.plexTarget(j.Request)
 	current.Section = j.Target.Section
 	if e != nil || current != j.Target || series != j.Series {
@@ -261,6 +272,11 @@ func (s *Server) downloadPlex(ctx context.Context, id int64, sealed string) (str
 		m, err := s.MovieRepo.Get(item.MovieID)
 		if err != nil || m.TMDBID != j.Target.TMDB || m.FilePath != "" {
 			return "", errPlexTarget
+		}
+	}
+	if j.Automatic {
+		if err := s.checkAutoPlex(j); err != nil {
+			return "", err
 		}
 	}
 	p, file, e := s.resolvePlex(ctx, j)

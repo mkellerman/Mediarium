@@ -5,6 +5,8 @@ import (
 	"github.com/rdborg/mediarium/internal/library"
 	"github.com/rdborg/mediarium/internal/origin"
 	"github.com/rdborg/mediarium/internal/queue"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -49,6 +51,47 @@ func TestPreviewPlexQueue(t *testing.T) {
 		}
 		if _, e := s.prepareDownload(t.Context(), id, item.NZBURL, "plex"); e != errPlexSource {
 			t.Fatal("disabled source", e)
+		}
+		rule := plexRule{Imports: true, AutoMovies: series == 0, AutoEpisodes: series != 0}
+		policy := plexPolicy{Servers: map[string]plexRule{"friend": rule}}
+		if s.verifiedPolicy(7, policy) {
+			t.Fatal("unverified kind unlocked")
+		}
+		dest := filepath.Join(t.TempDir(), "test.mkv")
+		if e := os.WriteFile(dest, make([]byte, j.File.Size), 0600); e != nil {
+			t.Fatal(e)
+		}
+		s.recordPlexSuccess(id, dest)
+		if s.verifiedPolicy(7, policy) {
+			t.Fatal("incomplete queue unlocked")
+		}
+		if e := s.QueueRepo.SetStatus(id, queue.StatusCompleted, ""); e != nil {
+			t.Fatal(e)
+		}
+		s.recordPlexSuccess(id, dest)
+		if s.verifiedPolicy(7, policy) {
+			t.Fatal("untracked file unlocked")
+		}
+		if series > 0 {
+			e = s.MovieRepo.SetEpisodeStatus(req.Episode, library.StatusDownloaded, "", dest)
+		} else {
+			e = s.MovieRepo.SetStatus(req.Movie, library.StatusDownloaded, "", dest)
+		}
+		if e != nil {
+			t.Fatal(e)
+		}
+		s.recordPlexSuccess(id, dest)
+		if !s.verifiedPolicy(7, policy) || s.verifiedPolicy(8, policy) || s.importVerified(7, "other", target.Kind) {
+			t.Fatal("wrong proof scope")
+		}
+		if !s.autoPlexAllowed(friendOwners{Plex: 7, Policy: policy}, "friend", target.Kind) {
+			t.Fatal("verified opt-in failed")
+		}
+		rule.AutoEpisodes = false
+		rule.AutoMovies = false
+		policy.Servers["friend"] = rule
+		if s.autoPlexAllowed(friendOwners{Plex: 7, Policy: policy}, "friend", target.Kind) {
+			t.Fatal("verification alone enabled imports")
 		}
 		item.MovieID++
 		if _, e := s.plexQueueJob(item); e == nil {

@@ -251,6 +251,9 @@ func (s *Server) runPipeline(queueID, movieID int64, movieTitle string, movieYea
 	if err := s.QueueRepo.SetStatus(queueID, queue.StatusCompleted, ""); err != nil {
 		return fail(err)
 	}
+	if protocol == plexProtocol {
+		s.recordPlexSuccess(queueID, result.DestPath)
+	}
 	s.cleanupWorkDir(incompleteDir, protocol)
 	// Earlier failed tries for this movie are settled now.
 	_, _ = s.QueueRepo.ClearFailedForMovie(movieID, queueID)

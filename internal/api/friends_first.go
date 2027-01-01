@@ -90,7 +90,7 @@ func (s *Server) handleFriendsFirst(w http.ResponseWriter, r *http.Request) {
 			owner = uid
 		}
 		if req.Source == "plex" {
-			if req.Policy != nil && (o.Plex != uid || !*req.Enabled || !req.Policy.valid()) {
+			if req.Policy != nil && (o.Plex != uid || !*req.Enabled || !req.Policy.valid() || !s.verifiedPolicy(uid, *req.Policy)) {
 				writeError(w, 400, "Invalid Plex settings or source owner.")
 				return
 			}
@@ -136,7 +136,11 @@ func (s *Server) handleFriendsFirst(w http.ResponseWriter, r *http.Request) {
 			if scan == nil {
 				scan = s.startFriendScan(kind, uid, o.Policy)
 			}
-			health[kind] = scan.health
+			rows := append([]plexHealth(nil), scan.health...)
+			for i := range rows {
+				rows[i].Verified = s.importVerified(uid, rows[i].ID, kind)
+			}
+			health[kind] = rows
 		}
 		switch {
 		case scan == nil:

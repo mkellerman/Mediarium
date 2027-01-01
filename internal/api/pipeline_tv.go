@@ -498,6 +498,9 @@ func (s *Server) runTVPipeline(queueID int64, series library.Series, season int,
 	if err := s.QueueRepo.SetStatus(queueID, queue.StatusCompleted, ""); err != nil {
 		return fail(err)
 	}
+	if protocol == plexProtocol && len(importedFiles) == 1 {
+		s.recordPlexSuccess(queueID, importedFiles[0])
+	}
 	s.cleanupWorkDir(dir, protocol)
 	// Earlier failed tries for the episodes this delivered are settled now.
 	bySeason := map[int][]int{}

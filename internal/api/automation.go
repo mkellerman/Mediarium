@@ -164,6 +164,7 @@ func (s *Server) hunt(ctx context.Context) {
 		log.Printf("automation: hunt: list movies: %v", err)
 		return
 	}
+	s.huntPlex(ctx, movies)
 	instances, err := s.searchableIndexers()
 	if err != nil {
 		return
