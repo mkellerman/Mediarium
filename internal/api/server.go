@@ -742,6 +742,7 @@ func (s *Server) protectedRoutes() *routeTable {
 	// Downloads: watch and retry.
 	member.HandleFunc("GET /api/queue", revalidated(s.handleListQueue))
 	member.HandleFunc("GET /api/queue/count", s.handleQueueCount)
+	admin.HandleFunc("GET /api/plex-preview", s.handlePlexPreview)
 	member.HandleFunc("GET /api/plex-watchlist", s.handleWatchlistStatus)
 	member.HandleFunc("PUT /api/plex-watchlist", s.handleUpdateWatchlist)
 	member.HandleFunc("DELETE /api/plex-watchlist", s.handleDisconnectWatchlist)

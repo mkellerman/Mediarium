@@ -64,6 +64,7 @@ type PlexResource struct {
 	ClientIdentifier string           `json:"clientIdentifier"` // the server's machineIdentifier
 	Provides         string           `json:"provides"`
 	Owned            bool             `json:"owned"`
+	AllowSync        *bool            `json:"allowSync"`
 	AccessToken      string           `json:"accessToken"`
 	HTTPSRequired    bool             `json:"httpsRequired"`
 	Connections      []PlexConnection `json:"connections"`
